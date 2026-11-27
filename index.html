@@ -176,6 +176,100 @@
             display: none;
         }
 
+        /* 右寄せ中段・太めズームスライドバー（スマホ・PC共通） */
+        #zoom-slider-container {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 40;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            background: rgba(12, 16, 26, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            border-radius: 22px;
+            padding: 10px 6px;
+            backdrop-filter: blur(6px);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+            touch-action: none;
+        }
+
+        .zoom-icon {
+            font-size: 15px;
+            font-weight: 900;
+            color: #f8fafc;
+            line-height: 1;
+            pointer-events: none;
+        }
+
+        .zoom-track-wrap {
+            position: relative;
+            width: 32px;
+            height: 150px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #zoom-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 150px;
+            height: 30px;
+            background: transparent;
+            transform: rotate(-90deg);
+            cursor: pointer;
+            margin: 0;
+            touch-action: none;
+        }
+
+        #zoom-slider::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 14px;
+            background: rgba(255, 255, 255, 0.24);
+            border-radius: 7px;
+            border: 1px solid rgba(255, 255, 255, 0.4);
+        }
+
+        #zoom-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #38bdf8;
+            border: 3px solid #ffffff;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+            margin-top: -8px;
+        }
+
+        #zoom-slider::-moz-range-track {
+            width: 100%;
+            height: 14px;
+            background: rgba(255, 255, 255, 0.24);
+            border-radius: 7px;
+            border: 1px solid rgba(255, 255, 255, 0.4);
+        }
+
+        #zoom-slider::-moz-range-thumb {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #38bdf8;
+            border: 3px solid #ffffff;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.85);
+        }
+
+        #zoom-label {
+            font-size: 10px;
+            font-weight: bold;
+            font-family: monospace;
+            color: #38bdf8;
+            pointer-events: none;
+        }
+
         #ui-container {
             order: 3;
             width: 100%;
@@ -523,6 +617,12 @@
                 width: 24px;
                 height: 24px;
             }
+            .zoom-track-wrap {
+                height: 115px;
+            }
+            #zoom-slider {
+                width: 115px;
+            }
         }
 
         .overlay-screen {
@@ -715,6 +815,17 @@
     <div id="game-view">
         <div id="camera-mode-badge">TRAIN FOLLOW ZOOM</div>
         <canvas id="three-canvas"></canvas>
+
+        <!-- 右寄せ中段・太めズームスライドバー（スマホ・PC両対応） -->
+        <div id="zoom-slider-container" onpointerdown="event.stopPropagation()" ontouchstart="event.stopPropagation()">
+            <span class="zoom-icon">＋</span>
+            <div class="zoom-track-wrap">
+                <input type="range" id="zoom-slider" min="0.6" max="2.2" step="0.05" value="1.0" oninput="setCameraZoom(this.value)">
+            </div>
+            <span class="zoom-icon">－</span>
+            <span id="zoom-label">1.0x</span>
+        </div>
+
         <div id="view-hint">パネルタップでスライド / 空白ドラッグで視点回転</div>
     </div>
 </div>
@@ -1035,7 +1146,7 @@
     let cameraOrbit = {
         yaw: 0.0,
         pitch: 0.88,
-        userZoomOffset: 0,
+        userZoom: 1.0,
         isDragging: false,
         dragMoved: false,
         startX: 0,
@@ -1044,6 +1155,17 @@
         smoothLookAt: new THREE.Vector3(0, 0, 0),
         smoothPos: new THREE.Vector3(0, 22, 16)
     };
+
+    function setCameraZoom(val) {
+        const z = THREE.MathUtils.clamp(parseFloat(val) || 1.0, 0.6, 2.2);
+        cameraOrbit.userZoom = z;
+        const slider = document.getElementById('zoom-slider');
+        const label = document.getElementById('zoom-label');
+        if (slider) slider.value = z.toFixed(2);
+        if (label) label.textContent = `${z.toFixed(1)}x`;
+        state.lastActivity = Date.now();
+        updateCameraPosition(false);
+    }
 
     function checkIsLandscape() {
         const w = window.innerWidth;
@@ -1080,7 +1202,7 @@
             baseDist = Math.max(distForHeight, distForWidth) * 1.04;
         }
 
-        const dist = THREE.MathUtils.clamp(baseDist + cameraOrbit.userZoomOffset, 7.5, 42.0);
+        const dist = THREE.MathUtils.clamp(baseDist / cameraOrbit.userZoom, 7.0, 46.0);
         const horizDist = Math.cos(cameraOrbit.pitch) * dist;
         const desiredPos = new THREE.Vector3(
             targetLook.x + Math.sin(cameraOrbit.yaw) * horizDist,
@@ -1176,31 +1298,11 @@
         };
     }
 
-    function makeTextLabelTexture(text, bgColor) {
-        const cvs = document.createElement('canvas');
-        cvs.width = 256;
-        cvs.height = 96;
-        const c = cvs.getContext('2d');
-        c.fillStyle = bgColor || 'rgba(0,0,0,0.65)';
-        c.fillRect(0, 0, 256, 96);
-        c.strokeStyle = '#ffffff';
-        c.lineWidth = 6;
-        c.strokeRect(4, 4, 248, 88);
-        c.font = 'bold 42px "Inter", sans-serif';
-        c.fillStyle = '#ffffff';
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.fillText(text, 128, 50);
-        const tex = new THREE.CanvasTexture(cvs);
-        return tex;
-    }
-
     // 立体線路メッシュ（枕木＋2本のスチールレール）生成
     function addStraightRail3D(parent, isHorizontal, railMat, sleeperMat, skipCenter = false) {
         const gauge = 0.44;
         const railH = 0.12;
         const railW = 0.08;
-        // タイル境界（±1.0）で隣接タイルと等間隔になる位置に枕木を配置
         const offsets = [-0.80, -0.40, 0.0, 0.40, 0.80];
 
         offsets.forEach(offset => {
@@ -1235,7 +1337,6 @@
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
 
-        // 角度 ang の半径方向に対して直角（接線方向）に枕木を放射状配置
         const steps = 5;
         for (let i = 0; i <= steps; i++) {
             const t = (i + 0.5) / (steps + 1);
@@ -1258,7 +1359,6 @@
                 const ang = startAng + diff * t;
                 pts.push(new THREE.Vector3(cornerX + Math.cos(ang) * rad, 0.20, cornerZ + Math.sin(ang) * rad));
             }
-            // 直線レールと同じ矩形断面（幅0.08 × 高さ0.12）をカーブに沿って押し出して質感を完全統一
             const railW = 0.08;
             const railH = 0.12;
             const curveShape = new THREE.Shape();
@@ -1282,10 +1382,10 @@
 
     // 4方向通行止め（break）：隣接パネルのレールと隙間なく繋がり、内側で車止めになる低背オブジェ
     function addLowBrokenRail3D(parent, railMat, sleeperMat) {
-        const half = WORLD_TILE / 2; // 1.0
+        const half = WORLD_TILE / 2;
         const gauge = 0.44;
-        const stubLen = 0.42; // 境界(1.0)から内側(0.58)までしっかり伸ばす
-        const sleeperOffset = half - 0.20; // 境界から0.20の位置（直線レールの端枕木と同一ピッチ）
+        const stubLen = 0.42;
+        const sleeperOffset = half - 0.20;
 
         const sides = [
             { x: 0, z: -sleeperOffset, horiz: false, dirZ:  1, dirX: 0 },
@@ -1301,7 +1401,6 @@
         });
 
         sides.forEach(s => {
-            // 各辺に枕木1本
             const sGeo = s.horiz
                 ? new THREE.BoxGeometry(0.15, 0.06, 0.86)
                 : new THREE.BoxGeometry(0.86, 0.06, 0.15);
@@ -1311,7 +1410,6 @@
             sleeper.receiveShadow = true;
             parent.add(sleeper);
 
-            // 境界（±half）を起点に内側へ stubLen だけ伸びるレール（隣接タイルと完全に密着接続）
             const railCenterOffset = half - stubLen / 2;
             const tipOffset = half - stubLen;
 
@@ -1328,7 +1426,6 @@
                 stub.castShadow = true;
                 parent.add(stub);
 
-                // レール内側の途切れ端に赤い車止めキャップ
                 const capGeo = s.horiz
                     ? new THREE.BoxGeometry(0.05, 0.14, 0.11)
                     : new THREE.BoxGeometry(0.11, 0.14, 0.05);
@@ -1369,7 +1466,6 @@
             group.add(borderLines);
 
             const lockGroup = new THREE.Group();
-            // 側面を鮮明な緑色で覆うフレーム
             const sideMat = new THREE.MeshBasicMaterial({
                 color: 0x00ff66,
                 transparent: true,
@@ -1389,7 +1485,6 @@
             const rightBar = new THREE.Mesh(lrGeo, sideMat);
             rightBar.position.set(tileW / 2, 0.02, 0);
 
-            // 上面にも太い緑枠ラインを配置
             const topBarH = 0.05;
             const topFbGeo = new THREE.BoxGeometry(tileW + 0.07, topBarH, 0.12);
             const topLrGeo = new THREE.BoxGeometry(0.12, topBarH, tileW + 0.07);
@@ -1459,7 +1554,6 @@
         }
 
         if (label) {
-            // 文字プレートを廃止し、立体的な駅ホーム＆信号アーチゲート（赤＝START／緑＝GOAL）を構築
             const isGoal = (label === 'GOAL');
             const accentHex = isGoal ? 0x00e676 : 0xff3d00;
             const emissiveHex = isGoal ? 0x004d25 : 0x4d1200;
@@ -1477,7 +1571,6 @@
                 roughness: 0.3
             });
 
-            // 両サイドの駅プラットフォーム縁石
             const curbGeo = new THREE.BoxGeometry(0.22, 0.16, WORLD_TILE * 0.88);
             [-0.78, 0.78].forEach(px => {
                 const curb = new THREE.Mesh(curbGeo, archMat);
@@ -1487,7 +1580,6 @@
                 group.add(curb);
             });
 
-            // 門型ゲート（列車がくぐれる高さ・幅の3Dアーチ）
             const gateZ = isGoal ? -0.42 : 0.42;
             const pillarGeo = new THREE.CylinderGeometry(0.06, 0.07, 1.35, 10);
             [-0.76, 0.76].forEach(px => {
@@ -1503,7 +1595,6 @@
             beam.castShadow = true;
             group.add(beam);
 
-            // ゲート上部の発光ビーコンランプ
             const lampGeo = new THREE.SphereGeometry(0.08, 10, 10);
             const lampMat = new THREE.MeshBasicMaterial({ color: accentHex });
             [-0.65, 0.65].forEach(lx => {
@@ -1889,8 +1980,8 @@
 
     canvas.addEventListener('wheel', (e) => {
         e.preventDefault();
-        cameraOrbit.userZoomOffset = THREE.MathUtils.clamp(cameraOrbit.userZoomOffset + e.deltaY * 0.01, -5, 10);
-        updateCameraPosition(false);
+        const nextZoom = cameraOrbit.userZoom + (e.deltaY < 0 ? 0.1 : -0.1);
+        setCameraZoom(nextZoom);
     }, { passive: false });
 
     window.addEventListener('keydown', (e) => {
@@ -1951,7 +2042,6 @@
             state.isDemo = false;
         }
 
-        // 待機中もスタート地点に蒸気機関車を表示しておく
         trainGroup.visible = true;
         updateHUD();
 
@@ -1978,7 +2068,6 @@
             }
         }
 
-        // 指定枚数のレッドフラッグを盤面に固定配置
         spawnRedFlags(lv);
 
         state.train = {
@@ -2033,7 +2122,6 @@
     }
 
     function moveTile(targetR, targetC) {
-        // 通常時は走行中のみ操作可。PRACTICEモードやDEMO中はスタート前も操作可
         if (!state.active && !state.isDemo && !state.isPractice) return;
         if (state.gameOver) return;
 
@@ -2046,7 +2134,6 @@
 
         const clicked = state.map[targetR][targetC];
         if (!clicked || clicked.isStatic) return;
-        // プレイヤーが乗っている（緑枠で囲まれた）パネルはどのモードでも動かさない
         if (clicked.locked || isTrainOccupyingTile(targetR, targetC)) return;
 
         if (targetR === er) {
@@ -2111,7 +2198,6 @@
     function handleStartClick() {
         handleUserAction();
         if (audioCtx.state === 'suspended') audioCtx.resume();
-        // 初回のSTART押下で bgm.dat ループ再生を開始（以降はゴール・クラッシュ・リトライ問わず流れ続ける）
         bgmEngine.startPersistentLoop();
         if (state.gameOver) initMap(state.level);
         else startGame();
@@ -2146,11 +2232,9 @@
 
     function updateTrainVisual(snapRotation = false) {
         const wPos = logicToWorld(state.train.x, state.train.y);
-        // レール上面（y=0.26）に車輪の接地面がピッタリ乗るように高さを設定
         trainGroup.position.set(wPos.x, 0.26, wPos.z);
 
         if (state.train.arc) {
-            // カーブ走行中は円弧の接線方向へ車体をリアルタイムに向ける
             trainGroup.rotation.y = state.train.angle;
             return;
         }
@@ -2167,7 +2251,6 @@
         trainGroup.rotation.y = state.train.angle;
     }
 
-    // カーブタイル進入時に円弧（半径 TILE_SIZE/2）のパラメータを生成する
     function createCurveArc(curR, curC, inDir, outDir) {
         const half = TILE_SIZE / 2;
         const tileLeft = curC * TILE_SIZE;
@@ -2175,7 +2258,6 @@
         const cx = tileLeft + half;
         const cy = tileTop + half;
 
-        // 入口辺の中点・出口辺の中点（0:上, 1:右, 2:下, 3:左）
         const edgeMid = (side) => {
             if (side === 0) return { x: cx, y: tileTop };
             if (side === 1) return { x: tileLeft + TILE_SIZE, y: cy };
@@ -2183,11 +2265,9 @@
             return { x: tileLeft, y: cy };
         };
 
-        // 入口の辺 = (inDir + 2) % 4、出口の辺 = outDir
         const entrySide = (inDir + 2) % 4;
         const exitSide = outDir;
 
-        // 2つの辺が共有する角（円弧の中心）
         const cornerX = (entrySide === 1 || exitSide === 1) ? (tileLeft + TILE_SIZE) : tileLeft;
         const cornerY = (entrySide === 2 || exitSide === 2) ? (tileTop + TILE_SIZE) : tileTop;
 
@@ -2303,7 +2383,6 @@
         }
 
         // レッドフラッグのゆらめきアニメーション
-        // レッドフラッグのゆらめきアニメーション（ポールは固定し、旗布だけが穏やかに風になびく）
         for (let i = 0; i < state.flags.length; i++) {
             const f = state.flags[i];
             if (!f.collected) {
@@ -2329,7 +2408,6 @@
             state.lastTime = timestamp;
             const factor = Math.min(delta / 16.67, 2.0);
 
-            // スタートからゴールまでの経過時間：1秒ごとに10ポイント加算＆汽車の上に+10演出
             state.elapsedRunTime += delta / 1000;
             const currentSec = Math.floor(state.elapsedRunTime);
             if (currentSec > state.lastTimeBonusSec) {
@@ -2352,12 +2430,10 @@
 
             const config = LV_CONFIG[state.level];
             const curR = Math.floor(state.train.y / TILE_SIZE);
-            const curC = Math.floor(state.train.x / TILE_SIZE);
             state.train.speed = (curR < config.pStart) ? 0.8 : 0.4;
             const move = state.train.speed * factor;
 
             if (state.train.arc) {
-                // カーブレール上の円弧に沿って滑らかに移動＆車体旋回
                 const arc = state.train.arc;
                 arc.progress += move;
                 const t = Math.min(1, arc.progress / arc.arcLen);
@@ -2366,7 +2442,6 @@
                 state.train.x = arc.cornerX + Math.cos(curAng) * arc.radius;
                 state.train.y = arc.cornerY + Math.sin(curAng) * arc.radius;
 
-                // 円弧の接線ベクトル（ロジック座標系 dx, dy → 3D Y軸回転角へ変換）
                 const sign = arc.deltaAng >= 0 ? 1 : -1;
                 const tx = -Math.sin(curAng) * sign;
                 const ty = Math.cos(curAng) * sign;
@@ -2404,11 +2479,9 @@
                             crash("clash!");
                         } else {
                             state.lastCheckedTile = { r: postR, c: postC };
-                            // 進入方向と退出方向が90度異なるカーブタイルに進入した瞬間に円弧軌道を開始
                             if (outDir !== state.train.dir && (state.lastSnappedTile.r !== postR || state.lastSnappedTile.c !== postC)) {
                                 state.lastSnappedTile = { r: postR, c: postC };
                                 const arc = createCurveArc(postR, postC, state.train.dir, outDir);
-                                // 進入時にすでにタイル境界を少し越えている分の距離を初期進行度へ反映
                                 const entryDist = Math.hypot(
                                     state.train.x - (arc.cornerX + Math.cos(arc.startAng) * arc.radius),
                                     state.train.y - (arc.cornerY + Math.sin(arc.startAng) * arc.radius)
@@ -2443,7 +2516,6 @@
                         tile.locked = true;
                         if (tile.lockBorderMesh) tile.lockBorderMesh.visible = true;
 
-                        // プレイヤーがそのマスに乗った（緑枠で囲んだ）時にレッドフラッグがあれば獲得（+300点＆パネル上に+300演出）
                         for (let i = 0; i < state.flags.length; i++) {
                             const f = state.flags[i];
                             if (!f.collected && f.r === postR && f.c === postC) {
@@ -2457,7 +2529,6 @@
                             }
                         }
 
-                        // 直線・十字タイルの通過記録
                         const cX = postC * TILE_SIZE + TILE_SIZE / 2;
                         const cY = postR * TILE_SIZE + TILE_SIZE / 2;
                         if (!state.train.arc && Math.hypot(state.train.x - cX, state.train.y - cY) < move && (state.lastSnappedTile.r !== postR || state.lastSnappedTile.c !== postC)) {
@@ -2479,10 +2550,8 @@
             state.lastTime = timestamp;
         }
 
-        // カメラ追従（横長時はプレイヤーを中心に拡大追従、縦長時は盤面全体俯瞰）
         updateCameraPosition(false);
 
-        // クラッシュ時のカメラシェイク演出
         if (shakeIntensity > 0.01) {
             camera.position.x += (Math.random() - 0.5) * shakeIntensity;
             camera.position.y += (Math.random() - 0.5) * shakeIntensity;
@@ -2510,7 +2579,6 @@
         state.lastActivity = Date.now();
         state.isPractice = checked;
         if (!checked) {
-            // チェックを外した時はレベルボタン押下時と同様にパネルをシャッフルして再初期化
             state.isDemo = false;
             initMap(state.level);
         } else if (state.isDemo) {
