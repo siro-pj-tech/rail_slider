@@ -3,273 +3,730 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="description" content="Rail Slider 2D - スライドパズルで列車を導くアクションパズルゲーム。">
-    <title>Rail Slider 2D - Master Edition</title>
+    <meta name="description" content="Rail Slider 3D - スライドパズルで3D蒸気機関車を導くアクションパズルゲーム。">
+    <title>Rail Slider 3D - Master Edition</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <style>
         :root {
-            --bg-color: #000;
-            --page-bg: #111;
-            --grid-line: rgba(255, 255, 255, 0.05);
-            --line-color: #fff;
-            --lock-color: #0f0; 
-            --tile-size: 55px;
-            --rail-width: 6px;
-            --transition-speed: 0.6s; 
+            --bg-color: #050508;
+            --page-bg: #111116;
+            --line-color: #ffffff;
+            --lock-color: #00ff66;
         }
 
-        * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
 
         body {
             margin: 0;
             background-color: var(--page-bg);
             color: var(--line-color);
-            font-family: 'Helvetica Neue', Helvetica, sans-serif;
-            overflow-x: hidden;
+            font-family: 'Inter', 'Helvetica Neue', Helvetica, sans-serif;
+            overflow: hidden;
             display: flex;
-            justify-content: center; 
+            justify-content: center;
             align-items: center;
+            width: 100vw;
             height: 100vh;
+            height: 100dvh;
             transition: background-color 0.8s ease;
         }
 
+        /* デフォルト（縦長・スマホ向け縦積みレイアウト） */
         #main-wrapper {
             display: flex;
             flex-direction: column;
             align-items: center;
             width: 100%;
-            max-width: 400px;
+            max-width: 480px;
             height: 100%;
+            position: relative;
+        }
+
+        #sidebar-panel {
+            display: contents;
         }
 
         #hud {
+            order: 1;
             width: 100%;
-            padding: 10px 15px;
+            padding: 8px 14px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: bold;
             z-index: 100;
-        }
-
-        #level-display { display: flex; align-items: center; gap: 5px; }
-        .crown-area { display: flex; align-items: center; gap: 2px; color: #ffd700; }
-        .crown-icon { text-shadow: 0 0 5px rgba(255, 215, 0, 0.5); }
-        #status-display { color: var(--line-color); min-width: 80px; text-align: right; font-family: monospace; }
-
-        #game-view {
-            position: relative;
-            border: 4px solid var(--line-color);
-            background-color: var(--bg-color);
-            background-image: 
-                linear-gradient(var(--grid-line) 1px, transparent 1px),
-                linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-            background-size: var(--tile-size) var(--tile-size);
-            overflow: hidden;
-            box-shadow: 0 0 30px rgba(0,0,0,0.8);
-            touch-action: none;
             flex-shrink: 0;
-            width: calc(var(--tile-size) * 4 + 8px);
-            height: calc(var(--tile-size) * 10 + 8px);
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(6px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            gap: 6px;
         }
 
-        .tile {
-            position: absolute;
-            width: var(--tile-size);
-            height: var(--tile-size);
+        #level-display {
             display: flex;
             align-items: center;
-            justify-content: center;
-            background-color: #000;
+            gap: 5px;
+            min-width: 68px;
         }
 
-        .puzzle-tile {
-            border: 1px solid rgba(255,255,255,0.3);
-            z-index: 10;
-            transition: transform var(--transition-speed) cubic-bezier(0.4, 0, 0.2, 1);
-            cursor: pointer;
+        .crown-area {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            color: #ffd700;
+            font-size: 12px;
         }
 
-        .puzzle-tile.locked {
-            border: 3px solid var(--lock-color);
-            box-shadow: 0 0 10px rgba(0, 255, 0, 0.4);
-            z-index: 15;
+        .crown-icon {
+            text-shadow: 0 0 6px rgba(255, 215, 0, 0.6);
         }
 
-        .block-tile {
-            background-image: repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(128,128,128,0.3) 5px, rgba(128,128,128,0.3) 10px);
-            border: 0.5px solid rgba(255,255,255,0.1);
+        #score-panel {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-family: monospace;
+            font-size: 12px;
         }
 
-        .break-tile { border: 2px solid #fff; }
-        .break-core { width: 18px; height: 18px; background-color: #fff; border-radius: 2px; }
-
-        .rail-svg { width: 100%; height: 100%; }
-        .rail-path { fill: none; stroke: var(--line-color); stroke-width: var(--rail-width); stroke-linecap: round; }
-
-        @keyframes train-wobble {
-            0% { transform: translate(-50%, -50%) rotate(-3deg); }
-            50% { transform: translate(-50%, -50%) rotate(3deg); }
-            100% { transform: translate(-50%, -50%) rotate(-3deg); }
+        .score-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            line-height: 1.15;
         }
 
-        #train {
+        .score-label {
+            font-size: 9px;
+            color: rgba(255, 255, 255, 0.55);
+            letter-spacing: 0.5px;
+        }
+
+        .score-val {
+            font-size: 13px;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .score-val.best {
+            color: #ffd700;
+        }
+
+        #status-display {
+            color: var(--line-color);
+            min-width: 66px;
+            text-align: right;
+            font-family: monospace;
+            letter-spacing: 0.5px;
+            font-size: 12px;
+        }
+
+        #game-view {
+            order: 2;
+            position: relative;
+            width: 100%;
+            flex: 1 1 auto;
+            min-height: 220px;
+            background-color: var(--bg-color);
+            overflow: hidden;
+            touch-action: none;
+            cursor: grab;
+        }
+
+        #game-view:active {
+            cursor: grabbing;
+        }
+
+        #three-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #view-hint {
             position: absolute;
-            width: 26px; height: 26px;
-            background: var(--line-color);
-            border-radius: 4px;
-            z-index: 100;
-            box-shadow: 0 0 15px #fff;
+            bottom: 8px;
+            right: 10px;
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.45);
             pointer-events: none;
-            display: none;
-            transform-origin: center center;
-            left: 0; top: 0;
-            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.45);
+            padding: 3px 8px;
+            border-radius: 10px;
+            letter-spacing: 0.3px;
         }
 
-        #train.running { animation: train-wobble 0.2s infinite ease-in-out; }
-
-        .steam { position: absolute; background: #fff; border-radius: 50%; pointer-events: none; z-index: 99; opacity: 0.6; }
-        .particle { position: absolute; background: #fff; pointer-events: none; z-index: 101; }
+        #camera-mode-badge {
+            position: absolute;
+            top: 8px;
+            left: 10px;
+            font-size: 10px;
+            font-weight: bold;
+            color: rgba(255, 255, 255, 0.65);
+            pointer-events: none;
+            background: rgba(0, 0, 0, 0.45);
+            padding: 3px 8px;
+            border-radius: 10px;
+            letter-spacing: 0.5px;
+            display: none;
+        }
 
         #ui-container {
+            order: 3;
             width: 100%;
             display: flex;
             flex-direction: column;
             align-items: center;
-            flex-grow: 1;
-            background: rgba(0,0,0,0.3);
-            justify-content: center;
+            background: rgba(0, 0, 0, 0.72);
+            backdrop-filter: blur(8px);
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            flex-shrink: 0;
+            z-index: 50;
         }
 
         #controls {
             display: grid;
-            grid-template-columns: repeat(3, 55px);
-            gap: 10px;
-            padding: 10px 0;
+            grid-template-columns: repeat(3, 54px);
+            gap: 8px;
+            padding: 8px 0;
         }
 
         .ctrl-btn {
-            width: 55px; height: 55px;
-            border: 2px solid #fff; border-radius: 50%;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 18px; color: #fff; cursor: pointer;
-            background: rgba(255,255,255,0.05);
-            transition: background 0.2s, color 0.2s;
+            width: 54px;
+            height: 54px;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            color: #fff;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.07);
+            transition: background 0.15s, color 0.15s, transform 0.1s;
         }
-        .ctrl-btn:active:not(:disabled) { background: #fff; color: #000; }
-        .ctrl-btn:disabled { opacity: 0.3; }
 
-        .ctrl-btn.debug-active { background: #fff; color: #000; box-shadow: 0 0 10px #fff; }
+        .ctrl-btn:active:not(:disabled) {
+            background: #fff;
+            color: #000;
+            transform: scale(0.94);
+        }
+
+        .ctrl-btn:disabled {
+            opacity: 0.3;
+            cursor: default;
+        }
+
+        .ctrl-spacer {
+            width: 54px;
+            height: 54px;
+            pointer-events: none;
+        }
 
         @keyframes pulse-btn {
             0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.4; transform: scale(0.95); }
+            50% { opacity: 0.5; transform: scale(0.95); }
         }
-        .start-btn { background: #fff; color: #000; font-weight: bold; font-size: 10px; border: none; }
-        .start-btn.demo-pulsing { animation: pulse-btn 2s infinite ease-in-out; box-shadow: 0 0 15px #fff; }
+
+        .start-btn {
+            background: #fff;
+            color: #000;
+            font-weight: bold;
+            font-size: 10px;
+            border: none;
+            box-shadow: 0 0 12px rgba(255, 255, 255, 0.4);
+        }
+
+        .start-btn.demo-pulsing {
+            animation: pulse-btn 2s infinite ease-in-out;
+            box-shadow: 0 0 18px #fff;
+        }
 
         #settings-accordion {
             width: 100%;
             display: flex;
             flex-direction: column;
             align-items: center;
-            border-top: 1px solid rgba(255,255,255,0.1);
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
         }
-        #accordion-toggle { padding: 6px 20px; font-size: 10px; font-weight: bold; color: #fff; cursor: pointer; width: 100%; text-align: center; }
-        #accordion-content { max-height: 0; overflow-y: auto; overflow-x: hidden; transition: max-height 0.4s ease-out; width: 100%; background: rgba(0,0,0,0.8); }
-        #accordion-content.open { max-height: 350px; padding: 15px 0; }
 
-        .settings-row { display: flex; justify-content: center; gap: 8px; margin: 8px 0; align-items: center; padding: 0 10px; }
-        .level-btn { padding: 10px 18px; font-size: 12px; font-weight: bold; border: 1px solid #fff; background: transparent; color: #fff; border-radius: 6px; cursor: pointer; }
-        .arrange-btn { background: #ffd700; color: #000; border: none; font-weight: bold; font-size: 12px; padding: 10px 18px; border-radius: 6px; cursor: pointer; }
-        .theme-dot-large { width: 32px; height: 32px; border: 2px solid #fff; border-radius: 50%; cursor: pointer; }
-        
-        input[type=range] { cursor: pointer; width: 150px; accent-color: #fff; }
-        .reset-btn { background: #f00; color: #fff; border: none; padding: 8px 20px; font-size: 10px; border-radius: 4px; cursor: pointer; margin-top: 15px; font-weight: bold; }
+        #accordion-toggle {
+            padding: 6px 20px;
+            font-size: 10px;
+            font-weight: bold;
+            color: #fff;
+            cursor: pointer;
+            width: 100%;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+
+        #accordion-content {
+            max-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            transition: max-height 0.35s ease-out, padding 0.35s ease-out;
+            width: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #accordion-content.open {
+            max-height: 360px;
+            padding: 12px 0;
+        }
+
+        .settings-row {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin: 6px 0;
+            align-items: center;
+            padding: 0 10px;
+            flex-wrap: wrap;
+        }
+
+        .level-btn {
+            padding: 8px 16px;
+            font-size: 12px;
+            font-weight: bold;
+            border: 1px solid #fff;
+            background: transparent;
+            color: #fff;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .level-btn:active {
+            background: #fff;
+            color: #000;
+        }
+
+        .arrange-btn {
+            background: #ffd700;
+            color: #000;
+            border: none;
+            font-weight: bold;
+            font-size: 12px;
+            padding: 8px 18px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .practice-toggle-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: bold;
+            color: #00ff66;
+            background: rgba(0, 255, 102, 0.1);
+            border: 1px solid rgba(0, 255, 102, 0.45);
+            padding: 7px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .practice-toggle-label input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: #00ff66;
+            cursor: pointer;
+            margin: 0;
+        }
+
+        .theme-dot-large {
+            width: 30px;
+            height: 30px;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: transform 0.15s;
+        }
+
+        .theme-dot-large:hover {
+            transform: scale(1.12);
+        }
+
+        input[type=range] {
+            cursor: pointer;
+            width: 140px;
+            accent-color: #fff;
+        }
+
+        .reset-btn {
+            background: #e53935;
+            color: #fff;
+            border: none;
+            padding: 8px 20px;
+            font-size: 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+
+        /* ========================================================
+           横長画面（PCサイズ・スマホ横向き・タブレット横向き）レイアウト
+           操作UIを左寄せ、コントローラーをパネル下段に配置＋プレイヤー中心ズームカメラ
+           ======================================================== */
+        @media (min-aspect-ratio: 11/10) and (min-width: 480px) {
+            #main-wrapper {
+                flex-direction: row;
+                max-width: none;
+                width: 100vw;
+                height: 100vh;
+                height: 100dvh;
+                align-items: stretch;
+            }
+
+            #sidebar-panel {
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                width: 260px;
+                min-width: 260px;
+                height: 100%;
+                background: rgba(10, 12, 18, 0.92);
+                backdrop-filter: blur(12px);
+                border-right: 1px solid rgba(255, 255, 255, 0.15);
+                z-index: 100;
+                box-shadow: 6px 0 24px rgba(0, 0, 0, 0.65);
+                overflow-y: auto;
+                order: 1;
+            }
+
+            #hud {
+                order: unset;
+                padding: 12px 14px;
+                font-size: 14px;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+                background: rgba(255, 255, 255, 0.03);
+                flex-shrink: 0;
+                flex-wrap: wrap;
+            }
+
+            #score-panel {
+                width: 100%;
+                justify-content: space-around;
+                padding-top: 6px;
+                margin-top: 4px;
+                border-top: 1px solid rgba(255, 255, 255, 0.08);
+            }
+
+            #ui-container {
+                order: unset;
+                margin-top: auto;
+                flex: 0 0 auto;
+                justify-content: flex-end;
+                background: transparent;
+                border-top: none;
+                backdrop-filter: none;
+            }
+
+            #controls {
+                grid-template-columns: repeat(3, 56px);
+                gap: 10px;
+                padding: 12px 0;
+            }
+
+            .ctrl-btn, .ctrl-spacer {
+                width: 56px;
+                height: 56px;
+                font-size: 19px;
+            }
+
+            .start-btn {
+                font-size: 10px;
+            }
+
+            #settings-accordion {
+                width: 100%;
+                border-top: 1px solid rgba(255, 255, 255, 0.12);
+                background: rgba(0, 0, 0, 0.45);
+            }
+
+            #accordion-toggle {
+                padding: 10px 14px;
+                font-size: 11px;
+            }
+
+            #accordion-content.open {
+                max-height: 280px;
+                padding: 10px 0;
+            }
+
+            #game-view {
+                order: 2;
+                flex: 1 1 auto;
+                width: auto;
+                height: 100%;
+                min-height: 0;
+            }
+
+            #camera-mode-badge {
+                display: block;
+            }
+        }
+
+        /* スマホ横向き（高さが低い画面）でもコントローラーをパネル下段に収める最適化 */
+        @media (min-aspect-ratio: 11/10) and (min-width: 480px) and (max-height: 450px) {
+            #sidebar-panel {
+                width: 235px;
+                min-width: 235px;
+            }
+            #hud {
+                padding: 6px 10px;
+                font-size: 12px;
+            }
+            #score-panel {
+                padding-top: 4px;
+                margin-top: 3px;
+            }
+            #controls {
+                grid-template-columns: repeat(3, 46px);
+                gap: 6px;
+                padding: 6px 0;
+            }
+            .ctrl-btn, .ctrl-spacer {
+                width: 46px;
+                height: 46px;
+                font-size: 16px;
+            }
+            .start-btn {
+                font-size: 9px;
+            }
+            #accordion-toggle {
+                padding: 6px 10px;
+                font-size: 10px;
+            }
+            #accordion-content.open {
+                max-height: 190px;
+                padding: 6px 0;
+            }
+            .level-btn {
+                padding: 6px 12px;
+                font-size: 11px;
+            }
+            .arrange-btn {
+                padding: 6px 14px;
+                font-size: 11px;
+            }
+            .theme-dot-large {
+                width: 24px;
+                height: 24px;
+            }
+        }
 
         .overlay-screen {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95);
-            display: none; flex-direction: column; justify-content: center; align-items: center; padding: 30px; text-align: center; z-index: 2000; 
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.92);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 30px;
+            text-align: center;
+            z-index: 2000;
+            backdrop-filter: blur(6px);
         }
-        .overlay-msg { font-size: 18px; line-height: 1.6; color: #fff; max-width: 600px; font-style: italic; font-weight: bold; }
-        .overlay-close { margin-top: 30px; padding: 10px 20px; border: 1px solid #fff; background: transparent; color: #fff; cursor: pointer; border-radius: 4px; }
 
-        .arrange-container { width: 100%; max-width: 320px; text-align: left; }
-        .arrange-header { font-size: 13px; color: #ffd700; margin-bottom: 15px; line-height: 1.4; font-weight: bold; text-align: center; }
-        .arrange-label { font-size: 10px; color: #ccc; margin-bottom: 5px; display: block; }
-        .arrange-input { width: 100%; background: #222; border: 1px solid #444; color: #fff; padding: 10px; border-radius: 4px; margin-bottom: 15px; font-size: 14px; }
-        .arrange-select { width: 100%; background: #222; border: 1px solid #444; color: #fff; padding: 8px; border-radius: 4px; margin-bottom: 20px; }
-        .save-btn { width: 100%; padding: 12px; background: #fff; color: #000; border: none; font-weight: bold; border-radius: 4px; cursor: pointer; }
+        .new-record-banner {
+            font-size: 22px;
+            font-weight: 900;
+            color: #ffd700;
+            text-shadow: 0 0 16px rgba(255, 215, 0, 0.85), 0 0 32px rgba(255, 140, 0, 0.6);
+            letter-spacing: 2px;
+            margin-bottom: 14px;
+            animation: record-pop 0.8s infinite alternate ease-in-out;
+        }
 
-        #debug-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1000; display: none; }
-        #debug-text { position: absolute; top: 5px; left: 5px; font-size: 10px; color: #0f0; background: rgba(0,0,0,0.6); font-family: monospace; padding: 4px; line-height: 1.4; }
+        @keyframes record-pop {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.08); }
+        }
+
+        .overlay-score-summary {
+            font-family: monospace;
+            font-size: 15px;
+            color: #00ffff;
+            margin-bottom: 16px;
+        }
+
+        .overlay-msg {
+            font-size: 18px;
+            line-height: 1.6;
+            color: #fff;
+            max-width: 600px;
+            font-style: italic;
+            font-weight: bold;
+        }
+
+        .overlay-close {
+            margin-top: 26px;
+            padding: 10px 24px;
+            border: 1px solid #fff;
+            background: transparent;
+            color: #fff;
+            cursor: pointer;
+            border-radius: 6px;
+            font-weight: bold;
+        }
+
+        .overlay-close:hover {
+            background: #fff;
+            color: #000;
+        }
+
+        .arrange-container {
+            width: 100%;
+            max-width: 340px;
+            text-align: left;
+        }
+
+        .arrange-header {
+            font-size: 13px;
+            color: #ffd700;
+            margin-bottom: 15px;
+            line-height: 1.4;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .arrange-label {
+            font-size: 11px;
+            color: #ccc;
+            margin-bottom: 5px;
+            display: block;
+        }
+
+        .arrange-input {
+            width: 100%;
+            background: #222;
+            border: 1px solid #555;
+            color: #fff;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+
+        .arrange-select {
+            width: 100%;
+            background: #222;
+            border: 1px solid #555;
+            color: #fff;
+            padding: 8px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+
+        .save-btn {
+            width: 100%;
+            padding: 12px;
+            background: #fff;
+            color: #000;
+            border: none;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+        }
     </style>
 </head>
 <body>
 
 <div id="main-wrapper">
-    <div id="hud">
-        <div id="level-display">
-            <span id="level-title">LV.1</span>
-            <div id="crown-container" class="crown-area"></div>
-        </div>
-        <div id="status-display">READY</div>
-    </div>
-
-    <div id="game-view">
-        <div id="debug-layer">
-            <div id="debug-text">X: 0.0 Y: 0.0 DIR: 0 SPD: 0.00</div>
-        </div>
-        <div id="static-layer"></div>
-        <div id="puzzle-layer"></div>
-        <div id="train"></div>
-    </div>
-
-    <div id="ui-container">
-        <div id="controls">
-            <button id="main-start-btn" class="ctrl-btn start-btn" onclick="handleStartClick()">START</button>
-            <button class="ctrl-btn" onpointerdown="handleControl('up')">↑</button>
-            <button id="dbg-btn" class="ctrl-btn" style="font-size: 10px;" onclick="toggleDebug()">DBG</button>
-            <button class="ctrl-btn" onpointerdown="handleControl('left')">←</button>
-            <button class="ctrl-btn" onpointerdown="handleControl('down')">↓</button>
-            <button class="ctrl-btn" onpointerdown="handleControl('right')">→</button>
-        </div>
-        
-        <div id="settings-accordion">
-            <div id="accordion-toggle" onclick="toggleSettings()">▼ SETTINGS / DEBUG</div>
-            <div id="accordion-content">
-                <div class="settings-row">
-                    <button class="level-btn" onclick="testLevel(1)">LV.1</button>
-                    <button class="level-btn" onclick="testLevel(2)">LV.2</button>
-                    <button class="level-btn" onclick="testLevel(3)">LV.3</button>
+    <!-- 左サイドバー（PC・横長時） / 上下分割コンテンツ（縦長時） -->
+    <div id="sidebar-panel">
+        <div id="hud">
+            <div id="level-display">
+                <span id="level-title">LV.1</span>
+                <div id="crown-container" class="crown-area"></div>
+            </div>
+            <div id="status-display">READY</div>
+            <div id="score-panel">
+                <div class="score-box">
+                    <span class="score-label">SCORE</span>
+                    <span id="score-display" class="score-val">0</span>
                 </div>
-                <div class="settings-row">
-                    <button class="arrange-btn" onclick="openArrangeMenu()">アレンジ</button>
+                <div class="score-box">
+                    <span class="score-label">BEST</span>
+                    <span id="highscore-display" class="score-val best">0</span>
                 </div>
-                <div class="settings-row">
-                    <div class="theme-dot-large" style="background:#000;" onclick="changeTheme(1)"></div>
-                    <div class="theme-dot-large" style="background:#0a0e20;" onclick="changeTheme(2)"></div>
-                    <div class="theme-dot-large" style="background:#4a0e2e;" onclick="changeTheme(3)"></div>
-                    <div class="theme-dot-large" style="background:#e0f2f1;" onclick="changeTheme(4)"></div>
-                    <div class="theme-dot-large" style="background:#ff8f00;" onclick="changeTheme(5)"></div>
-                </div>
-                <div class="settings-row">
-                    <div style="font-size: 9px; font-weight: bold; color:#ccc;">VOLUME</div>
-                    <input type="range" id="volume-slider" min="0" max="100" value="50" oninput="updateVolume(this.value)">
-                </div>
-                <button class="reset-btn" onclick="resetAllConfig()">ALL RESET</button>
             </div>
         </div>
+
+        <div id="ui-container">
+            <div id="controls">
+                <button id="main-start-btn" class="ctrl-btn start-btn" onclick="handleStartClick()">START</button>
+                <button class="ctrl-btn" onpointerdown="handleControl('up')">↑</button>
+                <div class="ctrl-spacer"></div>
+                <button class="ctrl-btn" onpointerdown="handleControl('left')">←</button>
+                <button class="ctrl-btn" onpointerdown="handleControl('down')">↓</button>
+                <button class="ctrl-btn" onpointerdown="handleControl('right')">→</button>
+            </div>
+            
+            <div id="settings-accordion">
+                <div id="accordion-toggle" onclick="toggleSettings()">▼ SETTINGS</div>
+                <div id="accordion-content">
+                    <div class="settings-row">
+                        <button class="level-btn" onclick="testLevel(1)">LV.1</button>
+                        <button class="level-btn" onclick="testLevel(2)">LV.2</button>
+                        <button class="level-btn" onclick="testLevel(3)">LV.3</button>
+                    </div>
+                    <div class="settings-row">
+                        <label class="practice-toggle-label">
+                            <input type="checkbox" id="practice-checkbox" onchange="togglePractice(this.checked)">
+                            <span>PRACTICE モード</span>
+                        </label>
+                    </div>
+                    <div class="settings-row">
+                        <button class="arrange-btn" onclick="openArrangeMenu()">アレンジ</button>
+                    </div>
+                    <div class="settings-row">
+                        <div class="theme-dot-large" style="background:#000;" onclick="changeTheme(1)"></div>
+                        <div class="theme-dot-large" style="background:#0a0e20;" onclick="changeTheme(2)"></div>
+                        <div class="theme-dot-large" style="background:#4a0e2e;" onclick="changeTheme(3)"></div>
+                        <div class="theme-dot-large" style="background:#e0f2f1;" onclick="changeTheme(4)"></div>
+                        <div class="theme-dot-large" style="background:#ff8f00;" onclick="changeTheme(5)"></div>
+                    </div>
+                    <div class="settings-row">
+                        <div style="font-size: 9px; font-weight: bold; color:#ccc;">VOLUME</div>
+                        <input type="range" id="volume-slider" min="0" max="100" value="50" oninput="updateVolume(this.value)">
+                    </div>
+                    <button class="reset-btn" onclick="resetAllConfig()">ALL RESET</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右側メイン3Dビューポート -->
+    <div id="game-view">
+        <div id="camera-mode-badge">TRAIN FOLLOW ZOOM</div>
+        <canvas id="three-canvas"></canvas>
+        <div id="view-hint">パネルタップでスライド / 空白ドラッグで視点回転</div>
     </div>
 </div>
 
 <div id="special-overlay" class="overlay-screen">
+    <div id="new-record-banner" class="new-record-banner" style="display:none;">👑 NEW RECORD! 👑</div>
+    <div id="overlay-score-summary" class="overlay-score-summary"></div>
     <div id="special-msg" class="overlay-msg"></div>
     <button class="overlay-close" onclick="closeOverlay()">CONTINUE</button>
 </div>
 
-<div id="arrange-overlay" class="overlay-screen" style="display:none;">
+<div id="arrange-overlay" class="overlay-screen">
     <div class="arrange-container">
         <div class="arrange-header">
             これは貴方オリジナルのメッセージをクリア後に表示させるモードです。150文字以内でメッセージを入力し、保存ボタンを押してください。設定メニューからオールリセットボタンを押すと解除されます
@@ -290,31 +747,34 @@
 </div>
 
 <script>
+    // ==========================================
+    // 1. 定数・設定データ
+    // ==========================================
     const THEMES = {
-        1: { page: "#111111", bg: "#000000", grid: "rgba(255,255,255,0.05)" },
-        2: { page: "#050814", bg: "#0a0e20", grid: "rgba(0,242,255,0.15)" },
-        3: { page: "#2a0518", bg: "#4a0e2e", grid: "rgba(255,0,255,0.15)" },
-        4: { page: "#f0f4f3", bg: "#e0f2f1", grid: "rgba(0,150,136,0.2)" },
-        5: { page: "#3e2723", bg: "#ff8f00", grid: "rgba(0,0,0,0.2)" }
+        1: { page: "#111116", bg: "#050508", board: 0x0b0c10, tile: 0x1a1d26, staticTile: 0x101218, rail: 0xdbe4ee, sleeper: 0x5c4033, fog: 0x050508 },
+        2: { page: "#050814", bg: "#070b1e", board: 0x081029, tile: 0x0f2147, staticTile: 0x0a1530, rail: 0x00f2ff, sleeper: 0x1e3a8a, fog: 0x070b1e },
+        3: { page: "#2a0518", bg: "#380820", board: 0x290617, tile: 0x521032, staticTile: 0x360920, rail: 0xff77cc, sleeper: 0x701a45, fog: 0x380820 },
+        4: { page: "#dce8e6", bg: "#cbe0dd", board: 0x90a4ae, tile: 0xffffff, staticTile: 0xcfd8dc, rail: 0x00695c, sleeper: 0x8d6e63, fog: 0xcbe0dd },
+        5: { page: "#3e2723", bg: "#5d3a1a", board: 0x3e2723, tile: 0xffb300, staticTile: 0x6d4c41, rail: 0xfff8e1, sleeper: 0x4e342e, fog: 0x5d3a1a }
     };
 
     const TILE_TYPES = {
-        v: { paths: { 0: 2, 2: 0 }, svg: '<path class="rail-path" d="M27.5,0 L27.5,55"/>' },
-        cross: { paths: { 0: 2, 2: 0, 1: 3, 3: 1 }, svg: '<path class="rail-path" d="M27.5,0 L27.5,55 M0,27.5 L55,27.5"/>' },
-        l_curve: { paths: { 2: 3, 3: 2, 0: 1, 1: 0 }, svg: '<path class="rail-path" d="M27.5,55 Q27.5,27.5 0,27.5"/><path class="rail-path" d="M27.5,0 Q27.5,27.5 55,27.5"/>' },
-        r_curve: { paths: { 2: 1, 1: 2, 0: 3, 3: 0 }, svg: '<path class="rail-path" d="M27.5,55 Q27.5,27.5 55,27.5"/><path class="rail-path" d="M27.5,0 Q27.5,27.5 0,27.5"/>' },
-        c_bl: { paths: { 2: 3, 3: 2 }, svg: '<path class="rail-path" d="M27.5,55 Q27.5,27.5 0,27.5"/>' },
-        c_tr: { paths: { 0: 1, 1: 0 }, svg: '<path class="rail-path" d="M27.5,0 Q27.5,27.5 55,27.5"/>' },
-        c_br: { paths: { 2: 1, 1: 2 }, svg: '<path class="rail-path" d="M27.5,55 Q27.5,27.5 55,27.5"/>' },
-        c_tl: { paths: { 0: 3, 3: 0 }, svg: '<path class="rail-path" d="M27.5,0 Q27.5,27.5 0,27.5"/>' },
-        break: { paths: {}, svg: '' },
-        block: { paths: {}, svg: '' }
+        v:       { paths: { 0: 2, 2: 0 } },
+        cross:   { paths: { 0: 2, 2: 0, 1: 3, 3: 1 } },
+        l_curve: { paths: { 2: 3, 3: 2, 0: 1, 1: 0 } },
+        r_curve: { paths: { 2: 1, 1: 2, 0: 3, 3: 0 } },
+        c_bl:    { paths: { 2: 3, 3: 2 } },
+        c_tr:    { paths: { 0: 1, 1: 0 } },
+        c_br:    { paths: { 2: 1, 1: 2 } },
+        c_tl:    { paths: { 0: 3, 3: 0 } },
+        break:   { paths: {} },
+        block:   { paths: {} }
     };
 
     const LV_CONFIG = {
-        1: { start: {r:9, c:1}, goal: {r:0, c:2}, pStart: 3, pEnd: 6 },
-        2: { start: {r:9, c:0}, goal: {r:0, c:3}, pStart: 2, pEnd: 7 },
-        3: { start: {r:9, c:3}, goal: {r:0, c:0}, pStart: 1, pEnd: 8 }
+        1: { start: {r:9, c:1}, goal: {r:0, c:2}, pStart: 3, pEnd: 6, flagCount: 1 },
+        2: { start: {r:9, c:0}, goal: {r:0, c:3}, pStart: 2, pEnd: 7, flagCount: 2 },
+        3: { start: {r:9, c:3}, goal: {r:0, c:0}, pStart: 1, pEnd: 8, flagCount: 3 }
     };
 
     const DEFAULT_THRESHOLDS = { 1: 5, 2: 5, 3: 1 };
@@ -324,72 +784,1175 @@
         3: "I can't believe it! <br> You're a puzzle god! <br><br> I'll give you the title of <br> 'Rail Slider Master'! <br><br> Congratulations!"
     };
 
-    const TILE_SIZE = 55, COLS = 4, TOTAL_ROWS = 10, IDLE_LIMIT = 15000;
+    const HIGHSCORE_STORAGE_KEY = 'railSlider3D_highScores_v1';
+
+    function loadHighScores() {
+        try {
+            const raw = localStorage.getItem(HIGHSCORE_STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                return {
+                    1: Number(parsed[1]) || 0,
+                    2: Number(parsed[2]) || 0,
+                    3: Number(parsed[3]) || 0
+                };
+            }
+        } catch (e) {}
+        return { 1: 0, 2: 0, 3: 0 };
+    }
+
+    function saveHighScores(scores) {
+        try {
+            localStorage.setItem(HIGHSCORE_STORAGE_KEY, JSON.stringify(scores));
+        } catch (e) {}
+    }
+
+    // ロジック座標系（元の2D計算と完全互換）
+    const TILE_SIZE = 55;
+    const COLS = 4;
+    const TOTAL_ROWS = 10;
+    const IDLE_LIMIT = 15000;
+
+    // 3Dワールドスケール（1タイル = 2.0ユニット）
+    const WORLD_TILE = 2.0;
+    const BOARD_W = COLS * WORLD_TILE;
+    const BOARD_D = TOTAL_ROWS * WORLD_TILE;
 
     let state = {
-        level: 1, map: [], puzzleTiles: [], emptyPos: { r: 0, c: 0 },
-        active: false, train: { x: 0, y: 0, dir: 0, speed: 0.4 },
-        lastSnappedTile: { r: -1, c: -1 }, lastCheckedTile: { r: -1, c: -1 },
-        gameOver: false, clearHistory: { 1: 0, 2: 0, 3: 0 },
+        level: 1,
+        themeId: 1,
+        map: [],
+        puzzleTiles: [],
+        flags: [],
+        emptyPos: { r: 0, c: 0 },
+        active: false,
+        train: { x: 0, y: 0, dir: 0, speed: 0.4, angle: 0, arc: null },
+        lastSnappedTile: { r: -1, c: -1 },
+        lastCheckedTile: { r: -1, c: -1 },
+        gameOver: false,
+        clearHistory: { 1: 0, 2: 0, 3: 0 },
+        highScores: loadHighScores(),
+        score: 0,
+        newRecordReached: false,
+        elapsedRunTime: 0,
+        lastTimeBonusSec: 0,
         thresholds: { ...DEFAULT_THRESHOLDS },
         messages: { ...DEFAULT_MESSAGES },
         isArrangeMode: false,
         arrangeMessage: "",
-        lastActivity: Date.now(), isDemo: false, debug: false,
-        isSettingsOpen: false, lastTime: 0, volume: 0.5, runningSoundTick: 0
+        isPractice: false,
+        lastActivity: Date.now(),
+        isDemo: false,
+        isSettingsOpen: false,
+        lastTime: 0,
+        volume: 0.5
     };
 
+    // ==========================================
+    // 2. サウンドエンジン（暗号化 bgm.dat 復号ループ再生 + Web Audio SE）
+    // ==========================================
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    class BgmEngine {
+        constructor() {
+            this.bgmAudio = null;
+            this.bgmReady = false;
+            this.bgmLoading = false;
+            this.bgmStarted = false;
+            this.SECRET_KEY = [0x4E, 0x4F, 0x33, 0x44, 0xA7, 0x5C, 0x91, 0xE2, 0x19, 0x8B, 0xF0, 0x3A];
+            this.HEADER_LEN = 8;
+        }
+
+        async loadEncryptedBgm(url = './bgm.dat') {
+            if (this.bgmReady || this.bgmLoading) return;
+            this.bgmLoading = true;
+            try {
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('bgm.dat not found');
+                const buf = await res.arrayBuffer();
+                const encBytes = new Uint8Array(buf);
+
+                if (encBytes.length <= this.HEADER_LEN) {
+                    throw new Error('Invalid bgm.dat format');
+                }
+
+                const rawLen = encBytes.length - this.HEADER_LEN;
+                const decBytes = new Uint8Array(rawLen);
+                for (let i = 0; i < rawLen; i++) {
+                    const keyByte = this.SECRET_KEY[i % this.SECRET_KEY.length];
+                    const salt = (i * 13) & 0xFF;
+                    decBytes[i] = encBytes[this.HEADER_LEN + i] ^ keyByte ^ salt;
+                }
+
+                const blob = new Blob([decBytes], { type: 'audio/mpeg' });
+                const blobUrl = URL.createObjectURL(blob);
+
+                this.bgmAudio = new Audio(blobUrl);
+                this.bgmAudio.loop = true;
+                this.bgmAudio.volume = state.volume * 0.65;
+                this.bgmReady = true;
+
+                if (this.bgmStarted && state.volume > 0 && this.bgmAudio.paused) {
+                    this.bgmAudio.play().catch(() => {});
+                }
+            } catch (e) {
+                console.warn('bgm.dat 読み込みスキップ:', e);
+            } finally {
+                this.bgmLoading = false;
+            }
+        }
+
+        startPersistentLoop() {
+            this.bgmStarted = true;
+            if (!this.bgmReady && !this.bgmLoading) {
+                this.loadEncryptedBgm('./bgm.dat');
+            }
+            if (this.bgmReady && this.bgmAudio) {
+                this.bgmAudio.volume = state.volume * 0.65;
+                if (state.volume > 0 && this.bgmAudio.paused) {
+                    this.bgmAudio.play().catch(() => {});
+                }
+            }
+        }
+
+        setVolume(vol) {
+            if (this.bgmAudio) {
+                this.bgmAudio.volume = vol * 0.65;
+                if (vol === 0 && !this.bgmAudio.paused) {
+                    this.bgmAudio.pause();
+                } else if (vol > 0 && this.bgmStarted && this.bgmAudio.paused) {
+                    this.bgmAudio.play().catch(() => {});
+                }
+            }
+        }
+    }
+
+    const bgmEngine = new BgmEngine();
+    bgmEngine.loadEncryptedBgm('./bgm.dat');
 
     function playSound(freq, type, duration, vol, ramp) {
         if (state.volume === 0) return;
         if (audioCtx.state === 'suspended') audioCtx.resume();
-        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-        osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
         if (ramp) osc.frequency.exponentialRampToValueAtTime(ramp, audioCtx.currentTime + duration);
         gain.gain.setValueAtTime(state.volume * vol, audioCtx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-        osc.connect(gain); gain.connect(audioCtx.destination);
-        osc.start(); osc.stop(audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
     }
 
-    function playWhistle() { playSound(600, 'square', 0.5, 0.2, 1000); }
-    function playRunningTick() { playSound(70, 'square', 0.05, 0.3); }
-    function playCrashSound() { playSound(100, 'sawtooth', 0.4, 0.6, 10); }
+    // スタート時SE（汽笛）
+    function playWhistle() {
+        playSound(600, 'square', 0.5, 0.2, 1000);
+    }
 
+    // クラッシュ時SE
+    function playCrashSound() {
+        playSound(100, 'sawtooth', 0.4, 0.6, 10);
+    }
+
+    // レッドフラッグ獲得時SE
+    function playFlagSound() {
+        playSound(880, 'triangle', 0.14, 0.25, 1320);
+    }
+
+    // ゴール時SE（拍手）
     function playApplause() {
         if (state.volume === 0) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
         const buffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 2.5, audioCtx.sampleRate);
         const data = buffer.getChannelData(0);
         for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-        const source = audioCtx.createBufferSource(); source.buffer = buffer;
-        const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 1200;
+        const source = audioCtx.createBufferSource();
+        source.buffer = buffer;
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 1200;
         const gain = audioCtx.createGain();
         gain.gain.setValueAtTime(0, audioCtx.currentTime);
         gain.gain.linearRampToValueAtTime(state.volume * 0.5, audioCtx.currentTime + 0.1);
         gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 2);
-        source.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+        source.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
         source.start();
     }
 
-    function initMap(lv = 1, fromDemo = false) {
-        state.level = lv; state.active = false; state.gameOver = false;
-        state.lastSnappedTile = { r: -1, c: -1 }; state.lastCheckedTile = { r: -1, c: -1 };
+    // ==========================================
+    // 3. Three.js 3Dシーン初期化＆レスポンシブカメラ
+    // ==========================================
+    const gameView = document.getElementById('game-view');
+    const canvas = document.getElementById('three-canvas');
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(THEMES[1].fog, 0.018);
+
+    const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 160);
+
+    const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    // 照明（斜め上から立体感を際立たせるライト構成）
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff5e4, 1.1);
+    dirLight.position.set(12, 24, 14);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 65;
+    const d = 15;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    scene.add(dirLight);
+
+    const rimLight = new THREE.DirectionalLight(0x64b5f6, 0.45);
+    rimLight.position.set(-14, 12, -16);
+    scene.add(rimLight);
+
+    // グループ階層
+    const boardGroup = new THREE.Group();
+    const tilesGroup = new THREE.Group();
+    const flagsGroup = new THREE.Group();
+    const effectsGroup = new THREE.Group();
+    scene.add(boardGroup);
+    scene.add(tilesGroup);
+    scene.add(flagsGroup);
+    scene.add(effectsGroup);
+
+    // カメラ制御（縦長：全体俯瞰 ／ 横長：プレイヤー中心クローズアップ追従）
+    let cameraOrbit = {
+        yaw: 0.0,
+        pitch: 0.88,
+        userZoomOffset: 0,
+        isDragging: false,
+        dragMoved: false,
+        startX: 0,
+        startY: 0,
+        isLandscape: false,
+        smoothLookAt: new THREE.Vector3(0, 0, 0),
+        smoothPos: new THREE.Vector3(0, 22, 16)
+    };
+
+    function checkIsLandscape() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        return (w / h >= 1.1) && (w >= 480);
+    }
+
+    function updateCameraPosition(instant = false) {
+        const isLandscape = checkIsLandscape();
+        cameraOrbit.isLandscape = isLandscape;
+
+        const w = Math.max(1, gameView.clientWidth);
+        const h = Math.max(1, gameView.clientHeight);
+        const aspect = w / h;
+
+        const targetLook = new THREE.Vector3(0, 0, 0);
+        let baseDist = 23.0;
+
+        if (isLandscape) {
+            // 横長（PCサイズ・スマホ横向き）：盤面全体が見切れず操作しやすい適度なズーム距離
+            const tWorld = logicToWorld(state.train.x, state.train.y);
+            targetLook.set(tWorld.x * 0.45, 0.2, THREE.MathUtils.clamp(tWorld.z - 0.8, -BOARD_D * 0.22, BOARD_D * 0.22));
+
+            baseDist = aspect > 1.6 ? 17.5 : 19.0;
+            cameraOrbit.pitch = THREE.MathUtils.clamp(cameraOrbit.pitch, 0.55, 1.25);
+        } else {
+            // 縦長（スマホサイズ）：4x10の盤面全体が見渡せる俯瞰カメラ
+            targetLook.set(0, 0, 0);
+            const fovRad = THREE.MathUtils.degToRad(camera.fov);
+            const neededHeight = BOARD_D + 3.6;
+            const distForHeight = (neededHeight / 2) / Math.tan(fovRad / 2);
+            const neededWidth = BOARD_W + 2.6;
+            const distForWidth = (neededWidth / 2) / (Math.tan(fovRad / 2) * aspect);
+            baseDist = Math.max(distForHeight, distForWidth) * 1.04;
+        }
+
+        const dist = THREE.MathUtils.clamp(baseDist + cameraOrbit.userZoomOffset, 7.5, 42.0);
+        const horizDist = Math.cos(cameraOrbit.pitch) * dist;
+        const desiredPos = new THREE.Vector3(
+            targetLook.x + Math.sin(cameraOrbit.yaw) * horizDist,
+            targetLook.y + Math.sin(cameraOrbit.pitch) * dist,
+            targetLook.z + Math.cos(cameraOrbit.yaw) * horizDist
+        );
+
+        if (instant) {
+            cameraOrbit.smoothLookAt.copy(targetLook);
+            cameraOrbit.smoothPos.copy(desiredPos);
+        } else {
+            const lerpFactor = isLandscape ? 0.12 : 0.18;
+            cameraOrbit.smoothLookAt.lerp(targetLook, lerpFactor);
+            cameraOrbit.smoothPos.lerp(desiredPos, lerpFactor);
+        }
+
+        camera.position.copy(cameraOrbit.smoothPos);
+        camera.lookAt(cameraOrbit.smoothLookAt);
+    }
+
+    function onWindowResize() {
+        const w = Math.max(1, gameView.clientWidth);
+        const h = Math.max(1, gameView.clientHeight);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+        updateCameraPosition(false);
+    }
+    window.addEventListener('resize', onWindowResize);
+
+    // ==========================================
+    // 4. 3D盤面ベース＆立体線路モデル生成
+    // ==========================================
+    let boardBaseMesh, boardFrameGroup;
+
+    function buildBoardFrame() {
+        boardGroup.clear();
+        const theme = THEMES[state.themeId];
+
+        const baseGeo = new THREE.BoxGeometry(BOARD_W + 0.6, 0.5, BOARD_D + 0.6);
+        const baseMat = new THREE.MeshStandardMaterial({
+            color: theme.board,
+            roughness: 0.7,
+            metalness: 0.2
+        });
+        boardBaseMesh = new THREE.Mesh(baseGeo, baseMat);
+        boardBaseMesh.position.y = -0.35;
+        boardBaseMesh.receiveShadow = true;
+        boardGroup.add(boardBaseMesh);
+
+        boardFrameGroup = new THREE.Group();
+        const frameMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: 0x222222,
+            roughness: 0.3,
+            metalness: 0.6
+        });
+
+        const wallThickness = 0.24;
+        const wallHeight = 0.45;
+        const lrGeo = new THREE.BoxGeometry(wallThickness, wallHeight, BOARD_D + wallThickness * 2);
+        const tbGeo = new THREE.BoxGeometry(BOARD_W, wallHeight, wallThickness);
+
+        const leftWall = new THREE.Mesh(lrGeo, frameMat);
+        leftWall.position.set(-(BOARD_W / 2 + wallThickness / 2), 0.05, 0);
+        const rightWall = new THREE.Mesh(lrGeo, frameMat);
+        rightWall.position.set((BOARD_W / 2 + wallThickness / 2), 0.05, 0);
+        const topWall = new THREE.Mesh(tbGeo, frameMat);
+        topWall.position.set(0, 0.05, -(BOARD_D / 2 + wallThickness / 2));
+        const bottomWall = new THREE.Mesh(tbGeo, frameMat);
+        bottomWall.position.set(0, 0.05, (BOARD_D / 2 + wallThickness / 2));
+
+        boardFrameGroup.add(leftWall, rightWall, topWall, bottomWall);
+        boardGroup.add(boardFrameGroup);
+
+        const gridHelper = new THREE.GridHelper(BOARD_D, TOTAL_ROWS, 0x444455, 0x262833);
+        gridHelper.scale.x = BOARD_W / BOARD_D;
+        gridHelper.position.y = -0.09;
+        boardGroup.add(gridHelper);
+    }
+
+    function gridToWorld(r, c) {
+        return {
+            x: (c - (COLS - 1) / 2) * WORLD_TILE,
+            z: (r - (TOTAL_ROWS - 1) / 2) * WORLD_TILE
+        };
+    }
+
+    function logicToWorld(lx, ly) {
+        return {
+            x: ((lx / TILE_SIZE) - COLS / 2) * WORLD_TILE,
+            z: ((ly / TILE_SIZE) - TOTAL_ROWS / 2) * WORLD_TILE
+        };
+    }
+
+    function makeTextLabelTexture(text, bgColor) {
+        const cvs = document.createElement('canvas');
+        cvs.width = 256;
+        cvs.height = 96;
+        const c = cvs.getContext('2d');
+        c.fillStyle = bgColor || 'rgba(0,0,0,0.65)';
+        c.fillRect(0, 0, 256, 96);
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 6;
+        c.strokeRect(4, 4, 248, 88);
+        c.font = 'bold 42px "Inter", sans-serif';
+        c.fillStyle = '#ffffff';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(text, 128, 50);
+        const tex = new THREE.CanvasTexture(cvs);
+        return tex;
+    }
+
+    // 立体線路メッシュ（枕木＋2本のスチールレール）生成
+    function addStraightRail3D(parent, isHorizontal, railMat, sleeperMat, skipCenter = false) {
+        const gauge = 0.44;
+        const railH = 0.12;
+        const railW = 0.08;
+        // タイル境界（±1.0）で隣接タイルと等間隔になる位置に枕木を配置
+        const offsets = [-0.80, -0.40, 0.0, 0.40, 0.80];
+
+        offsets.forEach(offset => {
+            if (skipCenter && Math.abs(offset) < 0.45) return;
+            const sGeo = isHorizontal
+                ? new THREE.BoxGeometry(0.15, 0.06, 0.86)
+                : new THREE.BoxGeometry(0.86, 0.06, 0.15);
+            const sleeper = new THREE.Mesh(sGeo, sleeperMat);
+            sleeper.position.set(isHorizontal ? offset : 0, 0.12, isHorizontal ? 0 : offset);
+            sleeper.castShadow = true;
+            sleeper.receiveShadow = true;
+            parent.add(sleeper);
+        });
+
+        [-gauge / 2, gauge / 2].forEach(gOff => {
+            const rGeo = isHorizontal
+                ? new THREE.BoxGeometry(WORLD_TILE, railH, railW)
+                : new THREE.BoxGeometry(railW, railH, WORLD_TILE);
+            const rail = new THREE.Mesh(rGeo, railMat);
+            rail.position.set(isHorizontal ? 0 : gOff, 0.20, isHorizontal ? gOff : 0);
+            rail.castShadow = true;
+            parent.add(rail);
+        });
+    }
+
+    function addCurveRail3D(parent, cornerX, cornerZ, railMat, sleeperMat) {
+        const R = WORLD_TILE / 2;
+        const gauge = 0.44;
+        const startAng = Math.atan2(-cornerZ, 0);
+        const endAng = Math.atan2(0, -cornerX);
+        let diff = endAng - startAng;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+
+        // 角度 ang の半径方向に対して直角（接線方向）に枕木を放射状配置
+        const steps = 5;
+        for (let i = 0; i <= steps; i++) {
+            const t = (i + 0.5) / (steps + 1);
+            const ang = startAng + diff * t;
+            const sx = cornerX + Math.cos(ang) * R;
+            const sz = cornerZ + Math.sin(ang) * R;
+            const sGeo = new THREE.BoxGeometry(0.86, 0.06, 0.15);
+            const sleeper = new THREE.Mesh(sGeo, sleeperMat);
+            sleeper.position.set(sx, 0.12, sz);
+            sleeper.rotation.y = -ang;
+            sleeper.castShadow = true;
+            sleeper.receiveShadow = true;
+            parent.add(sleeper);
+        }
+
+        [R - gauge / 2, R + gauge / 2].forEach(rad => {
+            const pts = [];
+            for (let i = 0; i <= 16; i++) {
+                const t = i / 16;
+                const ang = startAng + diff * t;
+                pts.push(new THREE.Vector3(cornerX + Math.cos(ang) * rad, 0.20, cornerZ + Math.sin(ang) * rad));
+            }
+            // 直線レールと同じ矩形断面（幅0.08 × 高さ0.12）をカーブに沿って押し出して質感を完全統一
+            const railW = 0.08;
+            const railH = 0.12;
+            const curveShape = new THREE.Shape();
+            curveShape.moveTo(-railH / 2, -railW / 2);
+            curveShape.lineTo(railH / 2, -railW / 2);
+            curveShape.lineTo(railH / 2, railW / 2);
+            curveShape.lineTo(-railH / 2, railW / 2);
+            curveShape.closePath();
+
+            const curve = new THREE.CatmullRomCurve3(pts);
+            const extrudeGeo = new THREE.ExtrudeGeometry(curveShape, {
+                steps: 18,
+                bevelEnabled: false,
+                extrudePath: curve
+            });
+            const railMesh = new THREE.Mesh(extrudeGeo, railMat);
+            railMesh.castShadow = true;
+            parent.add(railMesh);
+        });
+    }
+
+    // 4方向通行止め（break）：隣接パネルのレールと隙間なく繋がり、内側で車止めになる低背オブジェ
+    function addLowBrokenRail3D(parent, railMat, sleeperMat) {
+        const half = WORLD_TILE / 2; // 1.0
+        const gauge = 0.44;
+        const stubLen = 0.42; // 境界(1.0)から内側(0.58)までしっかり伸ばす
+        const sleeperOffset = half - 0.20; // 境界から0.20の位置（直線レールの端枕木と同一ピッチ）
+
+        const sides = [
+            { x: 0, z: -sleeperOffset, horiz: false, dirZ:  1, dirX: 0 },
+            { x: 0, z:  sleeperOffset, horiz: false, dirZ: -1, dirX: 0 },
+            { x: -sleeperOffset, z: 0, horiz: true,  dirZ: 0, dirX:  1 },
+            { x:  sleeperOffset, z: 0, horiz: true,  dirZ: 0, dirX: -1 }
+        ];
+
+        const stopMat = new THREE.MeshStandardMaterial({
+            color: 0xff3b30,
+            emissive: 0x660a00,
+            roughness: 0.35
+        });
+
+        sides.forEach(s => {
+            // 各辺に枕木1本
+            const sGeo = s.horiz
+                ? new THREE.BoxGeometry(0.15, 0.06, 0.86)
+                : new THREE.BoxGeometry(0.86, 0.06, 0.15);
+            const sleeper = new THREE.Mesh(sGeo, sleeperMat);
+            sleeper.position.set(s.x, 0.12, s.z);
+            sleeper.castShadow = true;
+            sleeper.receiveShadow = true;
+            parent.add(sleeper);
+
+            // 境界（±half）を起点に内側へ stubLen だけ伸びるレール（隣接タイルと完全に密着接続）
+            const railCenterOffset = half - stubLen / 2;
+            const tipOffset = half - stubLen;
+
+            [-gauge / 2, gauge / 2].forEach(gOff => {
+                const rGeo = s.horiz
+                    ? new THREE.BoxGeometry(stubLen, 0.12, 0.08)
+                    : new THREE.BoxGeometry(0.08, 0.12, stubLen);
+                const stub = new THREE.Mesh(rGeo, railMat);
+                stub.position.set(
+                    s.horiz ? -s.dirX * railCenterOffset : gOff,
+                    0.20,
+                    s.horiz ? gOff : -s.dirZ * railCenterOffset
+                );
+                stub.castShadow = true;
+                parent.add(stub);
+
+                // レール内側の途切れ端に赤い車止めキャップ
+                const capGeo = s.horiz
+                    ? new THREE.BoxGeometry(0.05, 0.14, 0.11)
+                    : new THREE.BoxGeometry(0.11, 0.14, 0.05);
+                const cap = new THREE.Mesh(capGeo, stopMat);
+                cap.position.set(
+                    s.horiz ? -s.dirX * tipOffset : gOff,
+                    0.21,
+                    s.horiz ? gOff : -s.dirZ * tipOffset
+                );
+                parent.add(cap);
+            });
+        });
+    }
+
+    function buildTileMesh(type, isStatic, label) {
+        const theme = THEMES[state.themeId];
+        const group = new THREE.Group();
+
+        const tileW = WORLD_TILE * 0.96;
+        const tileH = 0.18;
+        const baseGeo = new THREE.BoxGeometry(tileW, tileH, tileW);
+        const baseMat = new THREE.MeshStandardMaterial({
+            color: isStatic ? theme.staticTile : theme.tile,
+            roughness: 0.55,
+            metalness: 0.15
+        });
+        const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+        baseMesh.receiveShadow = true;
+        baseMesh.castShadow = !isStatic;
+        group.add(baseMesh);
+
+        // パズルタイル外周枠 & 列車搭乗中の緑色ハイライト（太い立体枠＋側面発光）
+        let lockBorderMesh = null;
+        if (!isStatic) {
+            const borderGeo = new THREE.EdgesGeometry(baseGeo);
+            const borderMat = new THREE.LineBasicMaterial({ color: 0x667085, transparent: true, opacity: 0.6 });
+            const borderLines = new THREE.LineSegments(borderGeo, borderMat);
+            group.add(borderLines);
+
+            const lockGroup = new THREE.Group();
+            // 側面を鮮明な緑色で覆うフレーム
+            const sideMat = new THREE.MeshBasicMaterial({
+                color: 0x00ff66,
+                transparent: true,
+                opacity: 0.55
+            });
+            const barThick = 0.10;
+            const barH = tileH + 0.06;
+            const fbGeo = new THREE.BoxGeometry(tileW + 0.06, barH, barThick);
+            const lrGeo = new THREE.BoxGeometry(barThick, barH, tileW + 0.06);
+
+            const frontBar = new THREE.Mesh(fbGeo, sideMat);
+            frontBar.position.set(0, 0.02, tileW / 2);
+            const backBar = new THREE.Mesh(fbGeo, sideMat);
+            backBar.position.set(0, 0.02, -tileW / 2);
+            const leftBar = new THREE.Mesh(lrGeo, sideMat);
+            leftBar.position.set(-tileW / 2, 0.02, 0);
+            const rightBar = new THREE.Mesh(lrGeo, sideMat);
+            rightBar.position.set(tileW / 2, 0.02, 0);
+
+            // 上面にも太い緑枠ラインを配置
+            const topBarH = 0.05;
+            const topFbGeo = new THREE.BoxGeometry(tileW + 0.07, topBarH, 0.12);
+            const topLrGeo = new THREE.BoxGeometry(0.12, topBarH, tileW + 0.07);
+            const topMat = new THREE.MeshBasicMaterial({ color: 0x00ff66 });
+
+            const tFront = new THREE.Mesh(topFbGeo, topMat);
+            tFront.position.set(0, tileH / 2 + 0.025, tileW / 2 - 0.03);
+            const tBack = new THREE.Mesh(topFbGeo, topMat);
+            tBack.position.set(0, tileH / 2 + 0.025, -tileW / 2 + 0.03);
+            const tLeft = new THREE.Mesh(topLrGeo, topMat);
+            tLeft.position.set(-tileW / 2 + 0.03, tileH / 2 + 0.025, 0);
+            const tRight = new THREE.Mesh(topLrGeo, topMat);
+            tRight.position.set(tileW / 2 - 0.03, tileH / 2 + 0.025, 0);
+
+            lockGroup.add(frontBar, backBar, leftBar, rightBar, tFront, tBack, tLeft, tRight);
+            lockGroup.visible = false;
+            group.add(lockGroup);
+            lockBorderMesh = lockGroup;
+        }
+
+        const railMat = new THREE.MeshStandardMaterial({
+            color: theme.rail,
+            metalness: 0.45,
+            roughness: 0.45,
+            emissive: theme.rail,
+            emissiveIntensity: 0.08
+        });
+        const sleeperMat = new THREE.MeshStandardMaterial({
+            color: theme.sleeper,
+            metalness: 0.05,
+            roughness: 0.85
+        });
+
+        const half = WORLD_TILE / 2;
+
+        if (type === 'v') {
+            addStraightRail3D(group, false, railMat, sleeperMat, false);
+        } else if (type === 'cross') {
+            addStraightRail3D(group, false, railMat, sleeperMat, false);
+            addStraightRail3D(group, true, railMat, sleeperMat, true);
+        } else if (type === 'l_curve') {
+            addCurveRail3D(group, -half, half, railMat, sleeperMat);
+            addCurveRail3D(group, half, -half, railMat, sleeperMat);
+        } else if (type === 'r_curve') {
+            addCurveRail3D(group, half, half, railMat, sleeperMat);
+            addCurveRail3D(group, -half, -half, railMat, sleeperMat);
+        } else if (type === 'c_bl') {
+            addCurveRail3D(group, -half, half, railMat, sleeperMat);
+        } else if (type === 'c_tr') {
+            addCurveRail3D(group, half, -half, railMat, sleeperMat);
+        } else if (type === 'c_br') {
+            addCurveRail3D(group, half, half, railMat, sleeperMat);
+        } else if (type === 'c_tl') {
+            addCurveRail3D(group, -half, -half, railMat, sleeperMat);
+        } else if (type === 'break') {
+            addLowBrokenRail3D(group, railMat, sleeperMat);
+        } else if (type === 'block') {
+            const blkGeo = new THREE.BoxGeometry(tileW * 0.78, 0.26, tileW * 0.78);
+            const blkMat = new THREE.MeshStandardMaterial({
+                color: 0x222530,
+                roughness: 0.9
+            });
+            const blk = new THREE.Mesh(blkGeo, blkMat);
+            blk.position.y = 0.14;
+            blk.receiveShadow = true;
+            group.add(blk);
+        }
+
+        if (label) {
+            // 文字プレートを廃止し、立体的な駅ホーム＆信号アーチゲート（赤＝START／緑＝GOAL）を構築
+            const isGoal = (label === 'GOAL');
+            const accentHex = isGoal ? 0x00e676 : 0xff3d00;
+            const emissiveHex = isGoal ? 0x004d25 : 0x4d1200;
+
+            const archMat = new THREE.MeshStandardMaterial({
+                color: accentHex,
+                emissive: emissiveHex,
+                emissiveIntensity: 0.45,
+                metalness: 0.4,
+                roughness: 0.35
+            });
+            const postMat = new THREE.MeshStandardMaterial({
+                color: 0xe2e8f0,
+                metalness: 0.6,
+                roughness: 0.3
+            });
+
+            // 両サイドの駅プラットフォーム縁石
+            const curbGeo = new THREE.BoxGeometry(0.22, 0.16, WORLD_TILE * 0.88);
+            [-0.78, 0.78].forEach(px => {
+                const curb = new THREE.Mesh(curbGeo, archMat);
+                curb.position.set(px, 0.15, 0);
+                curb.castShadow = true;
+                curb.receiveShadow = true;
+                group.add(curb);
+            });
+
+            // 門型ゲート（列車がくぐれる高さ・幅の3Dアーチ）
+            const gateZ = isGoal ? -0.42 : 0.42;
+            const pillarGeo = new THREE.CylinderGeometry(0.06, 0.07, 1.35, 10);
+            [-0.76, 0.76].forEach(px => {
+                const pillar = new THREE.Mesh(pillarGeo, postMat);
+                pillar.position.set(px, 0.75, gateZ);
+                pillar.castShadow = true;
+                group.add(pillar);
+            });
+
+            const beamGeo = new THREE.BoxGeometry(1.72, 0.22, 0.18);
+            const beam = new THREE.Mesh(beamGeo, archMat);
+            beam.position.set(0, 1.42, gateZ);
+            beam.castShadow = true;
+            group.add(beam);
+
+            // ゲート上部の発光ビーコンランプ
+            const lampGeo = new THREE.SphereGeometry(0.08, 10, 10);
+            const lampMat = new THREE.MeshBasicMaterial({ color: accentHex });
+            [-0.65, 0.65].forEach(lx => {
+                const lamp = new THREE.Mesh(lampGeo, lampMat);
+                lamp.position.set(lx, 1.56, gateZ);
+                group.add(lamp);
+            });
+        }
+
+        return { group, baseMesh, lockBorderMesh };
+    }
+
+    // ==========================================
+    // 4.5 レッドフラッグ（盤面固定ボーナスアイテム）
+    // ==========================================
+    function buildRedFlagMesh() {
+        const group = new THREE.Group();
+
+        const ringGeo = new THREE.RingGeometry(0.28, 0.38, 24);
+        ringGeo.rotateX(-Math.PI / 2);
+        const ringMat = new THREE.MeshBasicMaterial({
+            color: 0xff2a2a,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.75
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.position.y = 0.12;
+        group.add(ring);
+
+        const poleGeo = new THREE.CylinderGeometry(0.035, 0.035, 1.35, 8);
+        const poleMat = new THREE.MeshStandardMaterial({
+            color: 0xf8fafc,
+            metalness: 0.8,
+            roughness: 0.2
+        });
+        const pole = new THREE.Mesh(poleGeo, poleMat);
+        pole.position.set(-0.18, 0.75, 0);
+        pole.castShadow = true;
+        group.add(pole);
+
+        const finialGeo = new THREE.SphereGeometry(0.075, 10, 10);
+        const finialMat = new THREE.MeshStandardMaterial({
+            color: 0xffd700,
+            metalness: 0.9,
+            roughness: 0.15
+        });
+        const finial = new THREE.Mesh(finialGeo, finialMat);
+        finial.position.set(-0.18, 1.44, 0);
+        group.add(finial);
+
+        const flagShape = new THREE.Shape();
+        flagShape.moveTo(0, 0.22);
+        flagShape.lineTo(0.68, 0.0);
+        flagShape.lineTo(0, -0.22);
+        flagShape.closePath();
+        const flagGeo = new THREE.ShapeGeometry(flagShape);
+        const flagMat = new THREE.MeshStandardMaterial({
+            color: 0xff1744,
+            emissive: 0xb71c1c,
+            emissiveIntensity: 0.55,
+            side: THREE.DoubleSide,
+            roughness: 0.35
+        });
+        const flagMesh = new THREE.Mesh(flagGeo, flagMat);
+        flagMesh.position.set(-0.16, 1.18, 0);
+        group.add(flagMesh);
+
+        return { group, flagMesh, ring };
+    }
+
+    function spawnRedFlags(lv) {
+        flagsGroup.clear();
+        state.flags = [];
         const config = LV_CONFIG[lv];
-        state.map = Array.from({length: TOTAL_ROWS}, () => Array(COLS).fill(null));
-        state.puzzleTiles = [];
-        const staticLayer = document.getElementById('static-layer'), puzzleLayer = document.getElementById('puzzle-layer');
-        staticLayer.innerHTML = ''; puzzleLayer.innerHTML = '';
-        
-        document.getElementById('level-title').innerText = state.isArrangeMode ? "アレンジ" : `LV.${lv}`;
-        
+        const count = config.flagCount || 1;
+
+        const candidates = [];
+        for (let r = config.pStart; r <= config.pEnd; r++) {
+            for (let c = 0; c < COLS; c++) {
+                candidates.push({ r, c });
+            }
+        }
+        candidates.sort(() => Math.random() - 0.5);
+
+        const chosen = [];
+        for (let i = 0; i < candidates.length && chosen.length < count; i++) {
+            const cand = candidates[i];
+            const tooClose = chosen.some(sel => Math.abs(sel.r - cand.r) + Math.abs(sel.c - cand.c) <= 1);
+            if (!tooClose) {
+                chosen.push(cand);
+            }
+        }
+        for (let i = 0; i < candidates.length && chosen.length < count; i++) {
+            const cand = candidates[i];
+            if (!chosen.some(sel => sel.r === cand.r && sel.c === cand.c)) {
+                chosen.push(cand);
+            }
+        }
+
+        chosen.forEach((pos, idx) => {
+            const built = buildRedFlagMesh();
+            const wPos = gridToWorld(pos.r, pos.c);
+            built.group.position.set(wPos.x, 0, wPos.z);
+            flagsGroup.add(built.group);
+            state.flags.push({
+                r: pos.r,
+                c: pos.c,
+                collected: false,
+                phase: idx * 1.4,
+                group: built.group,
+                flagMesh: built.flagMesh,
+                ring: built.ring
+            });
+        });
+    }
+
+    // ==========================================
+    // 5. 立体蒸気機関車（プレイヤー）モデル
+    // ==========================================
+    const trainGroup = new THREE.Group();
+    const trainBodyPivot = new THREE.Group();
+    trainGroup.add(trainBodyPivot);
+
+    function buildTrainModel() {
+        trainBodyPivot.clear();
+
+        const chassisGeo = new THREE.BoxGeometry(0.68, 0.16, 1.32);
+        const chassisMat = new THREE.MeshStandardMaterial({ color: 0x1c1e26, metalness: 0.7, roughness: 0.4 });
+        const chassis = new THREE.Mesh(chassisGeo, chassisMat);
+        chassis.position.y = 0.20;
+        chassis.castShadow = true;
+        trainBodyPivot.add(chassis);
+
+        const boilerGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.82, 16);
+        boilerGeo.rotateX(Math.PI / 2);
+        const boilerMat = new THREE.MeshStandardMaterial({ color: 0xd32f2f, metalness: 0.35, roughness: 0.35 });
+        const boiler = new THREE.Mesh(boilerGeo, boilerMat);
+        boiler.position.set(0, 0.46, -0.14);
+        boiler.castShadow = true;
+        trainBodyPivot.add(boiler);
+
+        const frontCapGeo = new THREE.CylinderGeometry(0.27, 0.28, 0.08, 16);
+        frontCapGeo.rotateX(Math.PI / 2);
+        const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x22252e, metalness: 0.8, roughness: 0.3 });
+        const frontCap = new THREE.Mesh(frontCapGeo, darkMetalMat);
+        frontCap.position.set(0, 0.46, -0.56);
+        trainBodyPivot.add(frontCap);
+
+        const chimneyGeo = new THREE.CylinderGeometry(0.11, 0.07, 0.34, 12);
+        const chimney = new THREE.Mesh(chimneyGeo, darkMetalMat);
+        chimney.position.set(0, 0.80, -0.38);
+        chimney.castShadow = true;
+        trainBodyPivot.add(chimney);
+
+        const cabGeo = new THREE.BoxGeometry(0.66, 0.56, 0.52);
+        const cabMat = new THREE.MeshStandardMaterial({ color: 0xb71c1c, roughness: 0.4 });
+        const cab = new THREE.Mesh(cabGeo, cabMat);
+        cab.position.set(0, 0.54, 0.36);
+        cab.castShadow = true;
+        trainBodyPivot.add(cab);
+
+        const roofGeo = new THREE.BoxGeometry(0.76, 0.08, 0.62);
+        const roofMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.3 });
+        const roof = new THREE.Mesh(roofGeo, roofMat);
+        roof.position.set(0, 0.84, 0.36);
+        roof.castShadow = true;
+        trainBodyPivot.add(roof);
+
+        const lampGeo = new THREE.SphereGeometry(0.09, 10, 10);
+        const lampMat = new THREE.MeshBasicMaterial({ color: 0xfff59d });
+        const lamp = new THREE.Mesh(lampGeo, lampMat);
+        lamp.position.set(0, 0.48, -0.60);
+        trainBodyPivot.add(lamp);
+
+        const headSpot = new THREE.PointLight(0xfff176, 1.3, 4.8);
+        headSpot.position.set(0, 0.6, -0.9);
+        trainBodyPivot.add(headSpot);
+
+        const wheelGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.08, 12);
+        wheelGeo.rotateZ(Math.PI / 2);
+        const wheelMat = new THREE.MeshStandardMaterial({ color: 0xffd54f, metalness: 0.8, roughness: 0.3 });
+        const wheelZ = [-0.42, 0.0, 0.42];
+        wheelZ.forEach(wz => {
+            [-0.36, 0.36].forEach(wx => {
+                const w = new THREE.Mesh(wheelGeo, wheelMat);
+                w.position.set(wx, 0.15, wz);
+                trainBodyPivot.add(w);
+            });
+        });
+    }
+    buildTrainModel();
+    trainGroup.visible = false;
+    scene.add(trainGroup);
+
+    // ==========================================
+    // 6. 3Dパーティクル（蒸気パフ・衝突デブリ・クリア紙吹雪・フラッグ獲得・緑スコアポップアップ）
+    // ==========================================
+    let particles3D = [];
+    let floatingTexts3D = [];
+    let shakeIntensity = 0;
+
+    const steamGeo = new THREE.SphereGeometry(0.14, 8, 8);
+    const debrisGeo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+    const confettiGeo = new THREE.BoxGeometry(0.16, 0.04, 0.12);
+
+    function spawnFloatingText3D(x, y, z, text, color = '#00ff66') {
+        const cvs = document.createElement('canvas');
+        cvs.width = 256;
+        cvs.height = 128;
+        const c = cvs.getContext('2d');
+        c.font = '900 62px "Inter", "Helvetica Neue", sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.lineWidth = 10;
+        c.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+        c.strokeText(text, 128, 64);
+        c.fillStyle = color;
+        c.fillText(text, 128, 64);
+
+        const tex = new THREE.CanvasTexture(cvs);
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+        const sprite = new THREE.Sprite(mat);
+        sprite.position.set(x, y, z);
+        sprite.scale.set(2.1, 1.05, 1);
+        effectsGroup.add(sprite);
+
+        floatingTexts3D.push({
+            sprite, mat, tex,
+            vy: 0.032,
+            life: 1.0,
+            decay: 0.018
+        });
+    }
+
+    function updateFloatingTexts3D() {
+        for (let i = floatingTexts3D.length - 1; i >= 0; i--) {
+            const ft = floatingTexts3D[i];
+            ft.sprite.position.y += ft.vy;
+            ft.life -= ft.decay;
+            ft.mat.opacity = Math.max(0, ft.life);
+            if (ft.life <= 0) {
+                effectsGroup.remove(ft.sprite);
+                ft.mat.dispose();
+                ft.tex.dispose();
+                floatingTexts3D.splice(i, 1);
+            }
+        }
+    }
+
+    function addScore(points) {
+        state.score += points;
+        if (!state.isPractice && !state.isDemo) {
+            if (state.score > (state.highScores[state.level] || 0)) {
+                state.highScores[state.level] = state.score;
+                saveHighScores(state.highScores);
+                state.newRecordReached = true;
+            }
+        }
+        updateHUD();
+    }
+
+    function spawnParticle3D(x, y, z, mode) {
+        let geo = steamGeo;
+        let color = 0xffffff;
+        if (mode === 'crash') {
+            geo = debrisGeo;
+            color = Math.random() > 0.4 ? 0xff5252 : 0xffd740;
+        } else if (mode === 'confetti') {
+            geo = confettiGeo;
+            const palette = [0xffd700, 0x00e5ff, 0xff4081, 0x76ff03, 0xffffff];
+            color = palette[Math.floor(Math.random() * palette.length)];
+        } else if (mode === 'flag') {
+            geo = confettiGeo;
+            color = Math.random() > 0.35 ? 0xff1744 : 0xffd700;
+        }
+
+        const mat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: mode === 'steam' ? 0.72 : 1.0 });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, y, z);
+        if (mode === 'steam') {
+            const s = 0.7 + Math.random() * 0.6;
+            mesh.scale.set(s, s, s);
+        }
+        effectsGroup.add(mesh);
+
+        particles3D.push({
+            mesh,
+            mode,
+            vx: mode === 'steam' ? (Math.random() - 0.5) * 0.015 : (Math.random() - 0.5) * 0.24,
+            vy: mode === 'steam' ? 0.035 + Math.random() * 0.02 : (mode === 'confetti' ? 0.12 + Math.random() * 0.14 : 0.08 + Math.random() * 0.22),
+            vz: mode === 'steam' ? (Math.random() - 0.5) * 0.015 : (Math.random() - 0.5) * 0.24,
+            life: 1.0,
+            decay: mode === 'steam' ? 0.022 : (mode === 'confetti' ? 0.012 : 0.025)
+        });
+    }
+
+    function updateParticles3D() {
+        for (let i = particles3D.length - 1; i >= 0; i--) {
+            const p = particles3D[i];
+            p.mesh.position.x += p.vx;
+            p.mesh.position.y += p.vy;
+            p.mesh.position.z += p.vz;
+
+            if (p.mode === 'steam') {
+                p.mesh.scale.multiplyScalar(1.025);
+            } else if (p.mode === 'crash') {
+                p.vy -= 0.012;
+                p.mesh.rotation.x += 0.15;
+                p.mesh.rotation.y += 0.18;
+            } else if (p.mode === 'confetti' || p.mode === 'flag') {
+                p.vy -= 0.004;
+                p.mesh.rotation.x += 0.12;
+                p.mesh.rotation.z += 0.14;
+            }
+
+            p.life -= p.decay;
+            p.mesh.material.opacity = Math.max(0, p.life * (p.mode === 'steam' ? 0.7 : 1.0));
+            if (p.life <= 0) {
+                effectsGroup.remove(p.mesh);
+                p.mesh.material.dispose();
+                particles3D.splice(i, 1);
+            }
+        }
+    }
+
+    // ==========================================
+    // 7. タッチ・マウス操作（レイキャストタイル移動＆カメラ視点回転）
+    // ==========================================
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+
+    function getHitPuzzleTile(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        const meshes = state.puzzleTiles.map(t => t.baseMesh);
+        const hits = raycaster.intersectObjects(meshes, false);
+        if (hits.length > 0) {
+            return state.puzzleTiles.find(t => t.baseMesh === hits[0].object) || null;
+        }
+        return null;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        handleUserAction(e);
+
+        const hitTile = getHitPuzzleTile(e.clientX, e.clientY);
+        if (hitTile) {
+            moveTile(hitTile.r, hitTile.c);
+            return;
+        }
+
+        cameraOrbit.isDragging = true;
+        cameraOrbit.dragMoved = false;
+        cameraOrbit.startX = e.clientX;
+        cameraOrbit.startY = e.clientY;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+        if (!cameraOrbit.isDragging) return;
+        const dx = e.clientX - cameraOrbit.startX;
+        const dy = e.clientY - cameraOrbit.startY;
+        if (Math.hypot(dx, dy) > 4) cameraOrbit.dragMoved = true;
+
+        cameraOrbit.yaw -= dx * 0.007;
+        cameraOrbit.yaw = THREE.MathUtils.clamp(cameraOrbit.yaw, -0.85, 0.85);
+
+        cameraOrbit.pitch += dy * 0.006;
+        cameraOrbit.pitch = THREE.MathUtils.clamp(cameraOrbit.pitch, 0.42, 1.38);
+
+        cameraOrbit.startX = e.clientX;
+        cameraOrbit.startY = e.clientY;
+        updateCameraPosition(false);
+    });
+
+    window.addEventListener('pointerup', () => {
+        cameraOrbit.isDragging = false;
+    });
+
+    canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        cameraOrbit.userZoomOffset = THREE.MathUtils.clamp(cameraOrbit.userZoomOffset + e.deltaY * 0.01, -5, 10);
+        updateCameraPosition(false);
+    }, { passive: false });
+
+    window.addEventListener('keydown', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { e.preventDefault(); handleControl('up'); }
+        else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { e.preventDefault(); handleControl('down'); }
+        else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); handleControl('left'); }
+        else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); handleControl('right'); }
+        else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); handleStartClick(); }
+    });
+
+    // ==========================================
+    // 8. ゲームコアロジック（2D版と同一ルール・完全互換）
+    // ==========================================
+    function applyIdleStatusDisplay(fromDemo) {
         const status = document.getElementById('status-display');
-        status.innerText = fromDemo ? "DEMO" : "READY"; status.style.color = "var(--line-color)";
+        if (fromDemo) {
+            status.innerText = "DEMO";
+            status.style.color = "var(--line-color)";
+        } else if (state.isPractice) {
+            status.innerText = "PRACTICE";
+            status.style.color = "#00ff66";
+        } else {
+            status.innerText = "READY";
+            status.style.color = "var(--line-color)";
+        }
+    }
+
+    function initMap(lv = 1, fromDemo = false) {
+        state.level = lv;
+        state.active = false;
+        state.gameOver = false;
+        state.lastSnappedTile = { r: -1, c: -1 };
+        state.lastCheckedTile = { r: -1, c: -1 };
+        state.score = 0;
+        state.newRecordReached = false;
+        state.elapsedRunTime = 0;
+        state.lastTimeBonusSec = 0;
+
+        const config = LV_CONFIG[lv];
+        state.map = Array.from({ length: TOTAL_ROWS }, () => Array(COLS).fill(null));
+        state.puzzleTiles = [];
+        tilesGroup.clear();
+        buildBoardFrame();
+
+        document.getElementById('level-title').innerText = state.isArrangeMode ? "アレンジ" : `LV.${lv}`;
+
+        applyIdleStatusDisplay(fromDemo);
+
         const startBtn = document.getElementById('main-start-btn');
-        startBtn.disabled = false; startBtn.innerText = "START";
-        if (fromDemo) { startBtn.classList.add('demo-pulsing'); state.isDemo = true; } 
-        else { startBtn.classList.remove('demo-pulsing'); state.isDemo = false; }
-        const trainEl = document.getElementById('train'); trainEl.style.display = 'none'; trainEl.classList.remove('running');
+        startBtn.disabled = false;
+        startBtn.innerText = "START";
+        if (fromDemo) {
+            startBtn.classList.add('demo-pulsing');
+            state.isDemo = true;
+        } else {
+            startBtn.classList.remove('demo-pulsing');
+            state.isDemo = false;
+        }
+
+        // 待機中もスタート地点に蒸気機関車を表示しておく
+        trainGroup.visible = true;
         updateHUD();
 
         let pool = [];
@@ -403,262 +1966,659 @@
 
         for (let r = 0; r < TOTAL_ROWS; r++) {
             for (let c = 0; c < COLS; c++) {
-                const isS = (r === config.start.r && c === config.start.c), isG = (r === config.goal.r && c === config.goal.c);
+                const isS = (r === config.start.r && c === config.start.c);
+                const isG = (r === config.goal.r && c === config.goal.c);
                 const isL = isS || isG || (r > 0 && r < config.pStart && c === config.goal.c) || (r < 9 && r > config.pEnd && c === config.start.c);
                 if (r >= config.pStart && r <= config.pEnd) {
                     if (r === state.emptyPos.r && c === state.emptyPos.c) continue;
-                    createTile(r, c, pool.pop() || 'cross', puzzleLayer, false);
+                    createTile(r, c, pool.pop() || 'cross', false, '');
                 } else {
-                    createTile(r, c, isL ? 'v' : 'block', staticLayer, true, isS ? 'START' : (isG ? 'GOAL' : ''));
+                    createTile(r, c, isL ? 'v' : 'block', true, isS ? 'START' : (isG ? 'GOAL' : ''));
                 }
             }
         }
-        state.train = { x: config.start.c * TILE_SIZE + TILE_SIZE / 2, y: (config.start.r + 0.5) * TILE_SIZE, dir: 0, speed: 0.4 };
-        updateTrainVisual();
+
+        // 指定枚数のレッドフラッグを盤面に固定配置
+        spawnRedFlags(lv);
+
+        state.train = {
+            x: config.start.c * TILE_SIZE + TILE_SIZE / 2,
+            y: (config.start.r + 0.5) * TILE_SIZE,
+            dir: 0,
+            speed: 0.4,
+            angle: 0,
+            arc: null
+        };
+        updateTrainVisual(true);
+        updateCameraPosition(true);
         if (fromDemo) setTimeout(startGame, 1000);
+    }
+
+    function createTile(r, c, type, isStatic, label) {
+        const built = buildTileMesh(type, isStatic, label);
+        const wPos = gridToWorld(r, c);
+        built.group.position.set(wPos.x, 0, wPos.z);
+        tilesGroup.add(built.group);
+
+        const tileData = {
+            r, c, type,
+            locked: isStatic,
+            isStatic: isStatic,
+            group: built.group,
+            baseMesh: built.baseMesh,
+            lockBorderMesh: built.lockBorderMesh,
+            targetX: wPos.x,
+            targetZ: wPos.z
+        };
+
+        if (!isStatic) {
+            state.puzzleTiles.push(tileData);
+        }
+        state.map[r][c] = tileData;
+    }
+
+    function updateTileTarget(tile) {
+        const wPos = gridToWorld(tile.r, tile.c);
+        tile.targetX = wPos.x;
+        tile.targetZ = wPos.z;
+    }
+
+    function isTrainOccupyingTile(r, c) {
+        if (!state.active || state.gameOver) return false;
+        const curR = Math.floor(state.train.y / TILE_SIZE);
+        const curC = Math.floor(state.train.x / TILE_SIZE);
+        if (curR === r && curC === c) return true;
+        const tile = state.map[r] && state.map[r][c];
+        return !!(tile && !tile.isStatic && tile.locked);
+    }
+
+    function moveTile(targetR, targetC) {
+        // 通常時は走行中のみ操作可。PRACTICEモードやDEMO中はスタート前も操作可
+        if (!state.active && !state.isDemo && !state.isPractice) return;
+        if (state.gameOver) return;
+
+        const config = LV_CONFIG[state.level];
+        if (targetR < config.pStart || targetR > config.pEnd || targetC < 0 || targetC >= COLS) return;
+
+        const er = state.emptyPos.r;
+        const ec = state.emptyPos.c;
+        if (targetR !== er && targetC !== ec) return;
+
+        const clicked = state.map[targetR][targetC];
+        if (!clicked || clicked.isStatic) return;
+        // プレイヤーが乗っている（緑枠で囲まれた）パネルはどのモードでも動かさない
+        if (clicked.locked || isTrainOccupyingTile(targetR, targetC)) return;
+
+        if (targetR === er) {
+            const dist = Math.abs(targetC - ec);
+            const step = (targetC - ec) / dist;
+            for (let i = 1; i <= dist; i++) {
+                const checkC = ec + i * step;
+                const checkTile = state.map[er][checkC];
+                if (!checkTile || checkTile.isStatic || checkTile.locked || isTrainOccupyingTile(er, checkC)) return;
+            }
+            for (let i = 0; i < dist; i++) {
+                const srcC = state.emptyPos.c + step;
+                const tile = state.map[er][srcC];
+                state.map[er][state.emptyPos.c] = tile;
+                state.map[er][srcC] = null;
+                tile.c = state.emptyPos.c;
+                state.emptyPos.c = srcC;
+                updateTileTarget(tile);
+            }
+        } else {
+            const dist = Math.abs(targetR - er);
+            const step = (targetR - er) / dist;
+            for (let i = 1; i <= dist; i++) {
+                const checkR = er + i * step;
+                if (checkR < config.pStart || checkR > config.pEnd) return;
+                const checkTile = state.map[checkR][ec];
+                if (!checkTile || checkTile.isStatic || checkTile.locked || isTrainOccupyingTile(checkR, ec)) return;
+            }
+            for (let i = 0; i < dist; i++) {
+                const srcR = state.emptyPos.r + step;
+                const tile = state.map[srcR][ec];
+                state.map[state.emptyPos.r][ec] = tile;
+                state.map[srcR][ec] = null;
+                tile.r = state.emptyPos.r;
+                state.emptyPos.r = srcR;
+                updateTileTarget(tile);
+            }
+        }
+    }
+
+    function handleControl(dir) {
+        handleUserAction();
+        let tr = state.emptyPos.r;
+        let tc = state.emptyPos.c;
+        if (dir === 'up') tr++;
+        if (dir === 'down') tr--;
+        if (dir === 'left') tc++;
+        if (dir === 'right') tc--;
+        if (tr >= 0 && tr < TOTAL_ROWS && tc >= 0 && tc < COLS) moveTile(tr, tc);
     }
 
     function handleUserAction(e) {
         state.lastActivity = Date.now();
         const isInput = e && e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA');
         if (state.isSettingsOpen && !isInput) closeSettings();
-        if (state.isDemo) { state.isDemo = false; initMap(state.level); }
+        if (state.isDemo) {
+            state.isDemo = false;
+            initMap(state.level);
+        }
+    }
+
+    function handleStartClick() {
+        handleUserAction();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        // 初回のSTART押下で bgm.dat ループ再生を開始（以降はゴール・クラッシュ・リトライ問わず流れ続ける）
+        bgmEngine.startPersistentLoop();
+        if (state.gameOver) initMap(state.level);
+        else startGame();
+    }
+
+    function startGame() {
+        if (state.active || state.gameOver) return;
+        state.active = true;
+        state.score = 0;
+        state.newRecordReached = false;
+        state.elapsedRunTime = 0;
+        state.lastTimeBonusSec = 0;
+        updateHUD();
+
+        const status = document.getElementById('status-display');
+        if (state.isDemo) {
+            status.innerText = "DEMO";
+            status.style.color = "#00ff66";
+        } else if (state.isPractice) {
+            status.innerText = "PRACTICE";
+            status.style.color = "#00ff66";
+        } else {
+            status.innerText = "GO";
+            status.style.color = "#00ff66";
+        }
+        document.getElementById('main-start-btn').disabled = true;
+
+        trainGroup.visible = true;
+        playWhistle();
+        state.lastTime = performance.now();
+    }
+
+    function updateTrainVisual(snapRotation = false) {
+        const wPos = logicToWorld(state.train.x, state.train.y);
+        // レール上面（y=0.26）に車輪の接地面がピッタリ乗るように高さを設定
+        trainGroup.position.set(wPos.x, 0.26, wPos.z);
+
+        if (state.train.arc) {
+            // カーブ走行中は円弧の接線方向へ車体をリアルタイムに向ける
+            trainGroup.rotation.y = state.train.angle;
+            return;
+        }
+
+        const targetAngle = -(state.train.dir * Math.PI / 2);
+        if (snapRotation) {
+            state.train.angle = targetAngle;
+        } else {
+            let diff = targetAngle - state.train.angle;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            state.train.angle += diff * 0.28;
+        }
+        trainGroup.rotation.y = state.train.angle;
+    }
+
+    // カーブタイル進入時に円弧（半径 TILE_SIZE/2）のパラメータを生成する
+    function createCurveArc(curR, curC, inDir, outDir) {
+        const half = TILE_SIZE / 2;
+        const tileLeft = curC * TILE_SIZE;
+        const tileTop = curR * TILE_SIZE;
+        const cx = tileLeft + half;
+        const cy = tileTop + half;
+
+        // 入口辺の中点・出口辺の中点（0:上, 1:右, 2:下, 3:左）
+        const edgeMid = (side) => {
+            if (side === 0) return { x: cx, y: tileTop };
+            if (side === 1) return { x: tileLeft + TILE_SIZE, y: cy };
+            if (side === 2) return { x: cx, y: tileTop + TILE_SIZE };
+            return { x: tileLeft, y: cy };
+        };
+
+        // 入口の辺 = (inDir + 2) % 4、出口の辺 = outDir
+        const entrySide = (inDir + 2) % 4;
+        const exitSide = outDir;
+
+        // 2つの辺が共有する角（円弧の中心）
+        const cornerX = (entrySide === 1 || exitSide === 1) ? (tileLeft + TILE_SIZE) : tileLeft;
+        const cornerY = (entrySide === 2 || exitSide === 2) ? (tileTop + TILE_SIZE) : tileTop;
+
+        const pStart = edgeMid(entrySide);
+        const pEnd = edgeMid(exitSide);
+        const startAng = Math.atan2(pStart.y - cornerY, pStart.x - cornerX);
+        const endAng = Math.atan2(pEnd.y - cornerY, pEnd.x - cornerX);
+
+        let deltaAng = endAng - startAng;
+        while (deltaAng > Math.PI) deltaAng -= Math.PI * 2;
+        while (deltaAng < -Math.PI) deltaAng += Math.PI * 2;
+
+        return {
+            r: curR,
+            c: curC,
+            cornerX,
+            cornerY,
+            radius: half,
+            startAng,
+            deltaAng,
+            arcLen: half * Math.abs(deltaAng),
+            progress: 0,
+            outDir
+        };
+    }
+
+    function success() {
+        state.gameOver = true;
+        state.active = false;
+        playApplause();
+
+        const tWorld = logicToWorld(state.train.x, state.train.y);
+        for (let i = 0; i < 45; i++) {
+            spawnParticle3D(tWorld.x, 0.8, tWorld.z, 'confetti');
+        }
+
+        let showOverlay = false;
+        let msg = "";
+        const isNewRecord = state.newRecordReached;
+
+        if (!state.isDemo && !state.isPractice) {
+            state.clearHistory[state.level]++;
+            updateHUD();
+
+            if (state.isArrangeMode) {
+                msg = state.arrangeMessage;
+                showOverlay = true;
+            } else if (state.clearHistory[state.level] === state.thresholds[state.level]) {
+                msg = state.messages[state.level];
+                showOverlay = true;
+            } else if (isNewRecord) {
+                msg = `Level ${state.level} のハイスコアを更新しました！`;
+                showOverlay = true;
+            }
+        }
+
+        const sd = document.getElementById('status-display');
+        sd.innerText = state.isDemo ? "DEMO END" : (isNewRecord ? "NEW RECORD!" : "CLEAR!");
+        sd.style.color = isNewRecord ? "#ffd700" : "#00ffff";
+
+        const btn = document.getElementById('main-start-btn');
+        btn.disabled = false;
+        btn.innerText = "RETRY";
+
+        if (showOverlay) {
+            document.getElementById('new-record-banner').style.display = isNewRecord ? 'block' : 'none';
+            document.getElementById('overlay-score-summary').innerText = `SCORE: ${state.score}  /  BEST: ${state.highScores[state.level]}`;
+            document.getElementById('special-msg').innerHTML = msg;
+            setTimeout(() => {
+                document.getElementById('special-overlay').style.display = 'flex';
+            }, 500);
+        }
+
+        if (state.isDemo) setTimeout(() => initMap(state.level, true), 2200);
+        state.lastActivity = Date.now();
+    }
+
+    function crash(msg) {
+        state.gameOver = true;
+        state.active = false;
+        trainGroup.visible = false;
+        shakeIntensity = 0.45;
+
+        const tWorld = logicToWorld(state.train.x, state.train.y);
+        for (let i = 0; i < 32; i++) {
+            spawnParticle3D(tWorld.x, 0.5, tWorld.z, 'crash');
+        }
+        playCrashSound();
+
+        const sd = document.getElementById('status-display');
+        sd.innerText = msg;
+        sd.style.color = "#ff3b30";
+
+        const btn = document.getElementById('main-start-btn');
+        btn.disabled = false;
+        btn.innerText = "RETRY";
+
+        if (state.isDemo) setTimeout(() => initMap(state.level, true), 2200);
+        state.lastActivity = Date.now();
+    }
+
+    // ==========================================
+    // 9. メイン3Dアニメーション＆ゲームループ
+    // ==========================================
+    function animate(timestamp) {
+        requestAnimationFrame(animate);
+
+        // パズルタイルの滑らかな3Dスライド補間
+        for (let i = 0; i < state.puzzleTiles.length; i++) {
+            const t = state.puzzleTiles[i];
+            t.group.position.x += (t.targetX - t.group.position.x) * 0.22;
+            t.group.position.z += (t.targetZ - t.group.position.z) * 0.22;
+        }
+
+        // レッドフラッグのゆらめきアニメーション
+        // レッドフラッグのゆらめきアニメーション（ポールは固定し、旗布だけが穏やかに風になびく）
+        for (let i = 0; i < state.flags.length; i++) {
+            const f = state.flags[i];
+            if (!f.collected) {
+                f.flagMesh.rotation.y = Math.sin(timestamp * 0.004 + f.phase) * 0.22;
+                const pulse = 1.0 + Math.sin(timestamp * 0.005 + f.phase) * 0.08;
+                f.ring.scale.set(pulse, pulse, 1);
+            }
+        }
+
+        updateParticles3D();
+        updateFloatingTexts3D();
+
+        // 15秒放置デモ移行チェック
+        if (!state.active && !state.isDemo && !state.isPractice && !state.gameOver) {
+            if (Date.now() - state.lastActivity > IDLE_LIMIT) {
+                initMap(state.level, true);
+            }
+        }
+
+        // 列車走行ロジック
+        if (state.active && !state.gameOver) {
+            const delta = timestamp - state.lastTime;
+            state.lastTime = timestamp;
+            const factor = Math.min(delta / 16.67, 2.0);
+
+            // スタートからゴールまでの経過時間：1秒ごとに10ポイント加算＆汽車の上に+10演出
+            state.elapsedRunTime += delta / 1000;
+            const currentSec = Math.floor(state.elapsedRunTime);
+            if (currentSec > state.lastTimeBonusSec) {
+                const diffSec = currentSec - state.lastTimeBonusSec;
+                addScore(diffSec * 10);
+                state.lastTimeBonusSec = currentSec;
+                const tWorld = logicToWorld(state.train.x, state.train.y);
+                spawnFloatingText3D(tWorld.x, 1.35, tWorld.z, `+${diffSec * 10}`, '#00ff66');
+            }
+
+            trainBodyPivot.rotation.z = Math.sin(timestamp * 0.018) * 0.012;
+            trainBodyPivot.position.y = Math.abs(Math.sin(timestamp * 0.036)) * 0.006;
+
+            if (Math.random() < 0.16) {
+                const tWorld = logicToWorld(state.train.x, state.train.y);
+                const forwardX = -Math.sin(state.train.angle) * 0.35;
+                const forwardZ = -Math.cos(state.train.angle) * 0.35;
+                spawnParticle3D(tWorld.x + forwardX, 1.05, tWorld.z + forwardZ, 'steam');
+            }
+
+            const config = LV_CONFIG[state.level];
+            const curR = Math.floor(state.train.y / TILE_SIZE);
+            const curC = Math.floor(state.train.x / TILE_SIZE);
+            state.train.speed = (curR < config.pStart) ? 0.8 : 0.4;
+            const move = state.train.speed * factor;
+
+            if (state.train.arc) {
+                // カーブレール上の円弧に沿って滑らかに移動＆車体旋回
+                const arc = state.train.arc;
+                arc.progress += move;
+                const t = Math.min(1, arc.progress / arc.arcLen);
+                const curAng = arc.startAng + arc.deltaAng * t;
+
+                state.train.x = arc.cornerX + Math.cos(curAng) * arc.radius;
+                state.train.y = arc.cornerY + Math.sin(curAng) * arc.radius;
+
+                // 円弧の接線ベクトル（ロジック座標系 dx, dy → 3D Y軸回転角へ変換）
+                const sign = arc.deltaAng >= 0 ? 1 : -1;
+                const tx = -Math.sin(curAng) * sign;
+                const ty = Math.cos(curAng) * sign;
+                state.train.angle = Math.atan2(-tx, -ty);
+
+                if (t >= 1) {
+                    const overflow = arc.progress - arc.arcLen;
+                    state.train.dir = arc.outDir;
+                    state.train.arc = null;
+                    if (overflow > 0) {
+                        if (state.train.dir === 0) state.train.y -= overflow;
+                        else if (state.train.dir === 1) state.train.x += overflow;
+                        else if (state.train.dir === 2) state.train.y += overflow;
+                        else if (state.train.dir === 3) state.train.x -= overflow;
+                    }
+                }
+            } else {
+                if (state.train.dir === 0) state.train.y -= move;
+                else if (state.train.dir === 1) state.train.x += move;
+                else if (state.train.dir === 2) state.train.y += move;
+                else if (state.train.dir === 3) state.train.x -= move;
+            }
+
+            if (state.train.x < 0 || state.train.x > COLS * TILE_SIZE) {
+                crash("clash!");
+            } else {
+                const postR = Math.floor(state.train.y / TILE_SIZE);
+                const postC = Math.floor(state.train.x / TILE_SIZE);
+
+                if (postR !== state.lastCheckedTile.r || postC !== state.lastCheckedTile.c) {
+                    if (postR >= 0 && postR < TOTAL_ROWS && postC >= 0 && postC < COLS) {
+                        const nxt = state.map[postR][postC];
+                        const outDir = nxt && TILE_TYPES[nxt.type] ? TILE_TYPES[nxt.type].paths[(state.train.dir + 2) % 4] : undefined;
+                        if (!nxt || nxt.type === 'block' || nxt.type === 'break' || outDir === undefined) {
+                            crash("clash!");
+                        } else {
+                            state.lastCheckedTile = { r: postR, c: postC };
+                            // 進入方向と退出方向が90度異なるカーブタイルに進入した瞬間に円弧軌道を開始
+                            if (outDir !== state.train.dir && (state.lastSnappedTile.r !== postR || state.lastSnappedTile.c !== postC)) {
+                                state.lastSnappedTile = { r: postR, c: postC };
+                                const arc = createCurveArc(postR, postC, state.train.dir, outDir);
+                                // 進入時にすでにタイル境界を少し越えている分の距離を初期進行度へ反映
+                                const entryDist = Math.hypot(
+                                    state.train.x - (arc.cornerX + Math.cos(arc.startAng) * arc.radius),
+                                    state.train.y - (arc.cornerY + Math.sin(arc.startAng) * arc.radius)
+                                );
+                                arc.progress = entryDist;
+                                state.train.arc = arc;
+                            }
+                        }
+                    }
+                }
+
+                if (!state.gameOver && postR === config.goal.r && postC === config.goal.c) {
+                    const gX = postC * TILE_SIZE + TILE_SIZE / 2;
+                    const gY = postR * TILE_SIZE + TILE_SIZE / 2;
+                    if (Math.hypot(state.train.x - gX, state.train.y - gY) < move * 1.5) {
+                        state.train.x = gX;
+                        state.train.y = gY;
+                        state.train.arc = null;
+                        updateTrainVisual();
+                        success();
+                    }
+                }
+
+                if (!state.gameOver) {
+                    state.puzzleTiles.forEach(t => {
+                        t.locked = false;
+                        if (t.lockBorderMesh) t.lockBorderMesh.visible = false;
+                    });
+
+                    if (postR >= 0 && postR < TOTAL_ROWS && postC >= 0 && postC < COLS) {
+                        const tile = state.map[postR][postC];
+                        tile.locked = true;
+                        if (tile.lockBorderMesh) tile.lockBorderMesh.visible = true;
+
+                        // プレイヤーがそのマスに乗った（緑枠で囲んだ）時にレッドフラッグがあれば獲得（+300点＆パネル上に+300演出）
+                        for (let i = 0; i < state.flags.length; i++) {
+                            const f = state.flags[i];
+                            if (!f.collected && f.r === postR && f.c === postC) {
+                                f.collected = true;
+                                f.group.visible = false;
+                                addScore(300);
+                                playFlagSound();
+                                const fWorld = gridToWorld(f.r, f.c);
+                                spawnFloatingText3D(fWorld.x, 1.15, fWorld.z, '+300', '#00ff66');
+                                for (let p = 0; p < 18; p++) spawnParticle3D(fWorld.x, 0.8, fWorld.z, 'flag');
+                            }
+                        }
+
+                        // 直線・十字タイルの通過記録
+                        const cX = postC * TILE_SIZE + TILE_SIZE / 2;
+                        const cY = postR * TILE_SIZE + TILE_SIZE / 2;
+                        if (!state.train.arc && Math.hypot(state.train.x - cX, state.train.y - cY) < move && (state.lastSnappedTile.r !== postR || state.lastSnappedTile.c !== postC)) {
+                            state.train.x = cX;
+                            state.train.y = cY;
+                            state.train.dir = TILE_TYPES[tile.type].paths[(state.train.dir + 2) % 4];
+                            state.lastSnappedTile = { r: postR, c: postC };
+                        }
+                    } else if (state.train.y > TOTAL_ROWS * TILE_SIZE + 20) {
+                        crash("clash!");
+                    }
+
+                    if (!state.gameOver) {
+                        updateTrainVisual();
+                    }
+                }
+            }
+        } else {
+            state.lastTime = timestamp;
+        }
+
+        // カメラ追従（横長時はプレイヤーを中心に拡大追従、縦長時は盤面全体俯瞰）
+        updateCameraPosition(false);
+
+        // クラッシュ時のカメラシェイク演出
+        if (shakeIntensity > 0.01) {
+            camera.position.x += (Math.random() - 0.5) * shakeIntensity;
+            camera.position.y += (Math.random() - 0.5) * shakeIntensity;
+            shakeIntensity *= 0.88;
+        }
+
+        renderer.render(scene, camera);
+    }
+
+    // ==========================================
+    // 10. UI・設定・アレンジ・PRACTICEモード制御
+    // ==========================================
+    function updateHUD() {
+        const container = document.getElementById('crown-container');
+        container.innerHTML = '';
+        const count = state.clearHistory[state.level];
+        if (count >= 5) container.innerHTML = `<span class="crown-icon">👑</span>+${count}`;
+        else for (let i = 0; i < count; i++) container.innerHTML += '<span class="crown-icon">👑</span>';
+
+        document.getElementById('score-display').innerText = state.score;
+        document.getElementById('highscore-display').innerText = state.highScores[state.level] || 0;
+    }
+
+    function togglePractice(checked) {
+        state.lastActivity = Date.now();
+        state.isPractice = checked;
+        if (!checked) {
+            // チェックを外した時はレベルボタン押下時と同様にパネルをシャッフルして再初期化
+            state.isDemo = false;
+            initMap(state.level);
+        } else if (state.isDemo) {
+            state.isDemo = false;
+            initMap(state.level);
+        } else if (!state.active && !state.gameOver) {
+            applyIdleStatusDisplay(false);
+        }
     }
 
     function openArrangeMenu() {
-        document.getElementById('arrange-input').value = ""; 
+        document.getElementById('arrange-input').value = "";
         document.getElementById('arrange-overlay').style.display = "flex";
         closeSettings();
     }
 
-    function closeArrangeMenu() { document.getElementById('arrange-overlay').style.display = "none"; }
+    function closeArrangeMenu() {
+        document.getElementById('arrange-overlay').style.display = "none";
+    }
 
     function saveArrange() {
         const msg = document.getElementById('arrange-input').value.trim();
         const lv = parseInt(document.getElementById('arrange-lv-select').value);
-        if (!msg) return; 
-        
+        if (!msg) return;
         state.isArrangeMode = true;
         state.arrangeMessage = msg.replace(/\n/g, "<br>");
         state.level = lv;
-        
         closeArrangeMenu();
         initMap(lv);
     }
 
     function resetAllConfig() {
         state.clearHistory = { 1: 0, 2: 0, 3: 0 };
+        state.highScores = { 1: 0, 2: 0, 3: 0 };
+        saveHighScores(state.highScores);
         state.thresholds = { ...DEFAULT_THRESHOLDS };
         state.messages = { ...DEFAULT_MESSAGES };
         state.isArrangeMode = false;
         state.arrangeMessage = "";
+        state.isPractice = false;
+        document.getElementById('practice-checkbox').checked = false;
         initMap(1);
         closeSettings();
     }
 
-    function updateHUD() {
-        const container = document.getElementById('crown-container'); container.innerHTML = '';
-        const count = state.clearHistory[state.level];
-        if (count >= 5) container.innerHTML = `<span class="crown-icon">👑</span>+${count}`;
-        else for(let i=0; i<count; i++) container.innerHTML += '<span class="crown-icon">👑</span>';
+    function closeOverlay() {
+        document.getElementById('special-overlay').style.display = 'none';
     }
 
-    function createTile(r, c, type, parent, isStatic, label) {
-        const el = document.createElement('div');
-        el.className = `tile ${isStatic ? '' : 'puzzle-tile'} ${type==='break'?'break-tile':(type==='block'?'block-tile':'')}`;
-        el.style.top = (r * TILE_SIZE) + 'px'; el.style.left = (c * TILE_SIZE) + 'px';
-        if (type === 'break') el.innerHTML = '<div class="break-core"></div>';
-        else el.innerHTML = `<svg class="rail-svg" viewBox="0 0 55 55">${TILE_TYPES[type].svg}</svg>`;
-        if (label) el.innerHTML += `<div style="position:absolute;font-size:9px;bottom:2px;width:100%;text-align:center;color:rgba(255,255,255,0.6)">${label}</div>`;
-        const tileData = { r, c, type, el, locked: isStatic };
-        if (!isStatic) {
-            el.onpointerdown = (e) => { e.preventDefault(); handleUserAction(e); moveTile(tileData.r, tileData.c); };
-            state.puzzleTiles.push(tileData); updateTileVisual(tileData);
-        }
-        state.map[r][c] = tileData; parent.appendChild(el);
-    }
-
-    function updateTileVisual(tile) { tile.el.style.transform = `translate(${tile.c * TILE_SIZE}px, ${tile.r * TILE_SIZE}px)`; tile.el.style.top = '0px'; tile.el.style.left = '0px'; }
-
-    function moveTile(targetR, targetC) {
-        if (!state.active && !state.isDemo && !state.debug) return;
-        const er = state.emptyPos.r, ec = state.emptyPos.c;
-        if (targetR !== er && targetC !== ec) return;
-        const clicked = state.map[targetR][targetC];
-        if (clicked?.locked && !state.debug) return;
-        if (targetR === er) {
-            const dist = Math.abs(targetC - ec), step = (targetC - ec) / dist;
-            for (let i = 1; i <= dist; i++) if (state.map[er][ec + i * step]?.locked && !state.debug) return;
-            for (let i = 0; i < dist; i++) {
-                const srcC = state.emptyPos.c + step, tile = state.map[er][srcC];
-                state.map[er][state.emptyPos.c] = tile; state.map[er][srcC] = null;
-                tile.c = state.emptyPos.c; state.emptyPos.c = srcC; updateTileVisual(tile);
-            }
-        } else {
-            const dist = Math.abs(targetR - er), step = (targetR - er) / dist;
-            for (let i = 1; i <= dist; i++) if (state.map[er + i * step][ec]?.locked && !state.debug) return;
-            for (let i = 0; i < dist; i++) {
-                const srcR = state.emptyPos.r + step, tile = state.map[srcR][ec];
-                state.map[state.emptyPos.r][ec] = tile; state.map[srcR][ec] = null;
-                tile.r = state.emptyPos.r; state.emptyPos.r = srcR; updateTileVisual(tile);
-            }
-        }
-    }
-
-    function handleControl(dir) { handleUserAction(); let tr = state.emptyPos.r, tc = state.emptyPos.c; if(dir==='up') tr++; if(dir==='down') tr--; if(dir==='left') tc++; if(dir==='right') tc--; if (tr >= 0 && tr < TOTAL_ROWS && tc >= 0 && tc < COLS) moveTile(tr, tc); }
-
-    function handleStartClick() { handleUserAction(); if (audioCtx.state === 'suspended') audioCtx.resume(); if (state.gameOver) initMap(state.level); else startGame(); }
-
-    function startGame() {
-        if (state.active || state.gameOver) return;
-        state.active = true; document.getElementById('status-display').innerText = state.isDemo ? "DEMO" : "GO";
-        document.getElementById('status-display').style.color = "#0f0"; document.getElementById('main-start-btn').disabled = true;
-        const trn = document.getElementById('train'); trn.style.display = 'block'; trn.classList.add('running');
-        playWhistle(); state.lastTime = performance.now(); requestAnimationFrame(gameLoop);
-    }
-
-    function createParticle(x, y, isSteam) {
-        const p = document.createElement('div'); p.className = isSteam ? 'steam' : 'particle';
-        const size = isSteam ? 5+Math.random()*10 : 2+Math.random()*6;
-        p.style.width = size+'px'; p.style.height = size+'px'; p.style.left = x+'px'; p.style.top = y+'px';
-        document.getElementById('game-view').appendChild(p);
-        let px = x, py = y, alpha = 1.0, vx = (Math.random()-0.5)*12, vy = isSteam ? -2 : (Math.random()-0.5)*12;
-        const anim = setInterval(() => {
-            px += vx; py += vy; alpha -= 0.04; p.style.left = px+'px'; p.style.top = py+'px'; p.style.opacity = alpha;
-            if (alpha <= 0) { clearInterval(anim); p.remove(); }
-        }, 20);
-    }
-
-    function gameLoop(timestamp) {
-        if (!state.active && !state.isDemo && !state.debug) {
-             if (Date.now() - state.lastActivity > IDLE_LIMIT) { initMap(state.level, true); requestAnimationFrame(gameLoop); return; }
-        }
-        if (!state.active || state.gameOver) { requestAnimationFrame(gameLoop); return; }
-        const delta = timestamp - state.lastTime; state.lastTime = timestamp;
-        const factor = Math.min(delta / 16.67, 2.0);
-        state.runningSoundTick += delta;
-        if (state.runningSoundTick > (state.train.speed === 0.8 ? 160 : 320)) { playRunningTick(); state.runningSoundTick = 0; }
-        if (Math.random() < 0.1) createParticle(state.train.x, state.train.y, true);
-        const config = LV_CONFIG[state.level];
-        const curR = Math.floor(state.train.y / TILE_SIZE), curC = Math.floor(state.train.x / TILE_SIZE);
-        state.train.speed = (curR < config.pStart) ? 0.8 : 0.4;
-        const move = state.train.speed * factor;
-        if (state.train.dir === 0) state.train.y -= move; else if (state.train.dir === 1) state.train.x += move; else if (state.train.dir === 2) state.train.y += move; else if (state.train.dir === 3) state.train.x -= move;
-        if (state.train.x < 0 || state.train.x > COLS * TILE_SIZE) { crash("clash!"); return; }
-        if (curR !== state.lastCheckedTile.r || curC !== state.lastCheckedTile.c) {
-            if (curR >= 0 && curR < TOTAL_ROWS && curC >= 0 && curC < COLS) {
-                const nxt = state.map[curR][curC];
-                if (!nxt || nxt.type === 'block' || nxt.type === 'break' || TILE_TYPES[nxt.type].paths[(state.train.dir + 2) % 4] === undefined) { crash("clash!"); return; }
-                state.lastCheckedTile = { r: curR, c: curC };
-            }
-        }
-        if (curR === config.goal.r && curC === config.goal.c) {
-            const gX = curC * TILE_SIZE + TILE_SIZE / 2, gY = curR * TILE_SIZE + TILE_SIZE / 2;
-            if (Math.hypot(state.train.x - gX, state.train.y - gY) < move * 1.5) { 
-                success(); state.train.x = gX; state.train.y = gY; updateTrainVisual(); return; 
-            }
-        }
-        state.puzzleTiles.forEach(t => { t.locked = false; t.el.classList.remove('locked'); });
-        if (curR >= 0 && curR < TOTAL_ROWS && curC >= 0 && curC < COLS) {
-            const tile = state.map[curR][curC]; tile.locked = true; if (tile.el.classList.contains('puzzle-tile')) tile.el.classList.add('locked');
-            const cX = curC * TILE_SIZE + TILE_SIZE / 2, cY = curR * TILE_SIZE + TILE_SIZE / 2;
-            if (Math.hypot(state.train.x - cX, state.train.y - cY) < move && (state.lastSnappedTile.r !== curR || state.lastSnappedTile.c !== curC)) {
-                state.train.x = cX; state.train.y = cY; state.train.dir = TILE_TYPES[tile.type].paths[(state.train.dir + 2) % 4]; state.lastSnappedTile = { r: curR, c: curC };
-            }
-        } else if (state.train.y > TOTAL_ROWS * TILE_SIZE + 20) { crash("clash!"); return; }
-        updateTrainVisual(); requestAnimationFrame(gameLoop);
-    }
-
-    function success() {
-        state.gameOver = true; state.active = false; playApplause();
-        document.getElementById('train').classList.remove('running');
-        let showOverlay = false, msg = "";
-        
-        if (!state.isDemo && !state.debug) {
-            state.clearHistory[state.level]++; updateHUD();
-            if (state.isArrangeMode) {
-                msg = state.arrangeMessage; showOverlay = true;
-            } else {
-                if (state.clearHistory[state.level] === state.thresholds[state.level]) {
-                    msg = state.messages[state.level]; showOverlay = true;
-                }
-            }
-        }
-        document.getElementById('status-display').innerText = state.isDemo ? "DEMO END" : "CLEAR!";
-        document.getElementById('status-display').style.color = "#0ff";
-        const btn = document.getElementById('main-start-btn'); btn.disabled = false; btn.innerText = "RETRY";
-        if (showOverlay && msg) {
-            document.getElementById('special-msg').innerHTML = msg;
-            setTimeout(() => document.getElementById('special-overlay').style.display = 'flex', 500);
-        }
-        if (state.isDemo) setTimeout(() => initMap(state.level, true), 2000);
-        state.lastActivity = Date.now();
-    }
-
-    function crash(msg) {
-        state.gameOver = true; state.active = false;
-        const trn = document.getElementById('train'); trn.style.display = 'none'; trn.classList.remove('running');
-        for (let i = 0; i < 25; i++) createParticle(state.train.x, state.train.y, false);
-        playCrashSound();
-        const sd = document.getElementById('status-display'); sd.innerText = msg; sd.style.color = "#f00";
-        const btn = document.getElementById('main-start-btn'); btn.disabled = false; btn.innerText = "RETRY";
-        if (state.isDemo) setTimeout(() => initMap(state.level, true), 2000);
-        state.lastActivity = Date.now();
-    }
-
-    function closeOverlay() { document.getElementById('special-overlay').style.display = 'none'; }
-
-    function updateTrainVisual() {
-        const trn = document.getElementById('train'); trn.style.left = state.train.x + 'px'; trn.style.top = state.train.y + 'px';
-        const rot = (state.train.dir === 1 ? 90 : state.train.dir === 2 ? 180 : state.train.dir === 3 ? 270 : 0);
-        trn.style.transform = `translate(-50%, -50%) rotate(${rot}deg)`;
-        if (state.debug) document.getElementById('debug-text').innerHTML = `X: ${state.train.x.toFixed(1)} Y: ${state.train.y.toFixed(1)} DIR: ${state.train.dir} SPD: ${state.train.speed.toFixed(2)}`;
-    }
-
-    function toggleDebug() { 
-        if (state.active || state.gameOver) return;
-        handleUserAction();
-        state.debug = !state.debug; 
-        const dbgBtn = document.getElementById('dbg-btn');
-        if (state.debug) { dbgBtn.classList.add('debug-active'); document.getElementById('debug-layer').style.display = 'block'; } 
-        else { dbgBtn.classList.remove('debug-active'); document.getElementById('debug-layer').style.display = 'none'; }
-    }
-    
     function toggleSettings() {
         state.lastActivity = Date.now();
         state.isSettingsOpen = !state.isSettingsOpen;
         document.getElementById('accordion-content').classList.toggle('open');
-        document.getElementById('accordion-toggle').innerText = state.isSettingsOpen ? "▲ SETTINGS" : "▼ SETTINGS / DEBUG";
+        document.getElementById('accordion-toggle').innerText = state.isSettingsOpen ? "▲ SETTINGS" : "▼ SETTINGS";
     }
 
     function closeSettings() {
         state.isSettingsOpen = false;
         document.getElementById('accordion-content').classList.remove('open');
-        document.getElementById('accordion-toggle').innerText = "▼ SETTINGS / DEBUG";
-    }
-    
-    function testLevel(lv) { 
-        handleUserAction();
-        // ★ 修正：アレンジモード中はレベルを固定（isArrangeModeを変更しない）
-        if (!state.isArrangeMode) {
-            if (state.debug) {
-                state.debug = false;
-                document.getElementById('dbg-btn').classList.remove('debug-active');
-                document.getElementById('debug-layer').style.display = 'none';
-            }
-        }
-        initMap(lv);
-    }
-    
-    function updateVolume(val) { state.volume = val / 100; state.lastActivity = Date.now(); }
-    
-    function changeTheme(id) { 
-        handleUserAction();
-        const t = THEMES[id]; if (!t) return; 
-        document.documentElement.style.setProperty('--page-bg', t.page); document.documentElement.style.setProperty('--bg-color', t.bg); document.documentElement.style.setProperty('--grid-line', t.grid); 
+        document.getElementById('accordion-toggle').innerText = "▼ SETTINGS";
     }
 
-    window.onload = () => { initMap(1); requestAnimationFrame(gameLoop); };
+    function testLevel(lv) {
+        handleUserAction();
+        initMap(lv);
+    }
+
+    function updateVolume(val) {
+        state.volume = val / 100;
+        state.lastActivity = Date.now();
+        bgmEngine.setVolume(state.volume);
+    }
+
+    function changeTheme(id) {
+        handleUserAction();
+        const t = THEMES[id];
+        if (!t) return;
+        state.themeId = id;
+        document.documentElement.style.setProperty('--page-bg', t.page);
+        document.documentElement.style.setProperty('--bg-color', t.bg);
+        scene.fog.color.setHex(t.fog);
+
+        buildBoardFrame();
+        const config = LV_CONFIG[state.level];
+        for (let r = 0; r < TOTAL_ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                const tile = state.map[r][c];
+                if (!tile) continue;
+                const isS = (r === config.start.r && c === config.start.c);
+                const isG = (r === config.goal.r && c === config.goal.c);
+                tilesGroup.remove(tile.group);
+                const built = buildTileMesh(tile.type, tile.isStatic, isS ? 'START' : (isG ? 'GOAL' : ''));
+                const wPos = gridToWorld(tile.r, tile.c);
+                built.group.position.set(wPos.x, 0, wPos.z);
+                if (built.lockBorderMesh) built.lockBorderMesh.visible = tile.locked;
+                tilesGroup.add(built.group);
+                tile.group = built.group;
+                tile.baseMesh = built.baseMesh;
+                tile.lockBorderMesh = built.lockBorderMesh;
+            }
+        }
+    }
+
+    window.onload = () => {
+        onWindowResize();
+        initMap(1);
+        requestAnimationFrame(animate);
+    };
 </script>
 </body>
 </html>
